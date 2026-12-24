@@ -28,11 +28,12 @@ permissions:
   contents: read
 
 jobs:
-  build-spatial-dataset:
+  prepare-grid-firms:
+    name: "Phase 1 — target grid and FIRMS"
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 120
     steps:
-      - name: Checkout spatial data and pipeline
+      - name: Checkout source data and pipeline
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -66,6 +67,44 @@ jobs:
             --boundary data/geographic/indonesia_admin0.geojson \
             --out data/processed/firms_grid_5km.csv
 
+      - name: Upload grid and FIRMS outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: spatial-phase-1
+          path: |
+            data/processed/indonesia_grid_5km.gpkg
+            data/processed/firms_grid_5km.csv
+            data/processed/firms_grid_5km.meta.json
+          if-no-files-found: error
+          retention-days: 7
+
+  era5land-features:
+    name: "Phase 2 — ERA5-Land mapping and daily features"
+    needs: prepare-grid-firms
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout source data and pipeline
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: data/requirements-spatial.txt
+
+      - name: Install spatial dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt
+
+      - name: Download phase 1 outputs
+        uses: actions/download-artifact@v4
+        with:
+          name: spatial-phase-1
+          path: data/processed
+
       - name: Map ERA5-Land native cells to target grid
         run: |
           python -m data.processed.build_era5land_grid_mapping \
@@ -81,6 +120,45 @@ jobs:
             --out-dir data/processed/era5land_grid_daily \
             --start-month "${{ inputs.start_month }}" \
             --end-month "${{ inputs.end_month }}"
+
+      - name: Upload ERA5-Land outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: spatial-phase-2
+          path: |
+            data/processed/era5land_to_grid_5km.csv
+            data/processed/era5land_to_grid_5km.csv.meta.json
+            data/processed/era5land_grid_daily/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  static-features:
+    name: "Phase 3 — peatland and WorldCover"
+    needs: [prepare-grid-firms, era5land-features]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout source data and pipeline
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: data/requirements-spatial.txt
+
+      - name: Install spatial dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt
+
+      - name: Download target grid
+        uses: actions/download-artifact@v4
+        with:
+          name: spatial-phase-1
+          path: data/processed
 
       - name: Build harmonized peatland features
         if: ${{ inputs.include_peat }}
@@ -99,6 +177,58 @@ jobs:
             --tiles data/raw/worldcover_2021_v200_tiles \
             --out data/processed/worldcover_grid_5km.parquet \
             --sample-factor 10
+
+      - name: Upload static feature outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: spatial-phase-3
+          path: |
+            data/processed/peat_grid_5km.parquet
+            data/processed/peat_grid_5km.parquet.meta.json
+            data/processed/worldcover_grid_5km.parquet
+            data/processed/worldcover_grid_5km.parquet.meta.json
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 7
+
+  assemble-dataset:
+    name: "Phase 4 — assemble and validate model panel"
+    needs: [prepare-grid-firms, era5land-features, static-features]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout source data and pipeline
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: data/requirements-spatial.txt
+
+      - name: Install spatial dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt pytest
+
+      - name: Download phase 1 outputs
+        uses: actions/download-artifact@v4
+        with:
+          name: spatial-phase-1
+          path: data/processed
+
+      - name: Download phase 2 outputs
+        uses: actions/download-artifact@v4
+        with:
+          name: spatial-phase-2
+          path: data/processed
+
+      - name: Download phase 3 outputs
+        uses: actions/download-artifact@v4
+        with:
+          name: spatial-phase-3
+          path: data/processed
 
       - name: Assemble monthly grid-daily model panel
         run: |
@@ -119,8 +249,10 @@ jobs:
             --start-month "${{ inputs.start_month }}" \
             --end-month "${{ inputs.end_month }}"
 
-      - name: Upload spatial dataset and provenance
-        if: always()
+      - name: Validate assembled dataset
+        run: python -m pytest data/processed/tests -q
+
+      - name: Upload complete spatial dataset and provenance
         uses: actions/upload-artifact@v4
         with:
           name: karhutlaguard-spatial-dataset-${{ github.run_number }}
@@ -129,7 +261,7 @@ jobs:
             data/processed/firms_grid_5km.csv
             data/processed/firms_grid_5km.meta.json
             data/processed/era5land_to_grid_5km.csv
-            data/processed/era5land_to_grid_5km.meta.json
+            data/processed/era5land_to_grid_5km.csv.meta.json
             data/processed/era5land_grid_daily/
             data/processed/peat_grid_5km.parquet
             data/processed/peat_grid_5km.parquet.meta.json
@@ -137,5 +269,5 @@ jobs:
             data/processed/worldcover_grid_5km.parquet.meta.json
             data/processed/model_dataset/
           if-no-files-found: warn
-          compression-level: 6
+          compression-level: 1
           retention-days: 14
