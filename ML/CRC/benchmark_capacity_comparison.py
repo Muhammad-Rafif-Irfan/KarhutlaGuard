@@ -80,9 +80,12 @@ def run(a):
         ax.bar(x+(i-1)*width,g.total_params.to_numpy(),width=width,
                label=name,color=COLORS[name])
     ax.set_xticks(x,[str(v) for v in UNITS]); ax.set_xlabel("Reservoir / hidden units")
-    ax.set_ylabel("Total parameters (trainable + fixed)")
+    ax.set_yscale("log")
+    ax.set_ylabel("Total parameters (trainable + fixed, log scale)")
     ax.set_title("Total Parameter Count by Unit Size")
-    ax.grid(axis="y",alpha=.25); ax.legend(); fig.tight_layout()
+    ax.text(.99,.02,"Log scale makes the CRC Sparse parameter counts visible alongside RNN and LSTM.",
+        transform=ax.transAxes,ha="right",va="bottom",fontsize=8,color="#555555")
+    ax.grid(axis="y",which="both",alpha=.25); ax.legend(); fig.tight_layout()
     fig.savefig(out/"total_parameters_by_units.png",dpi=170); plt.close(fig)
     (summary.groupby(["model","units"],as_index=False).total_params.mean()
         .to_csv(out/"total_parameters_by_units.csv",index=False))
