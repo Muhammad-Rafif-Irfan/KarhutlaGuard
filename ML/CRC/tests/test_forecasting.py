@@ -150,3 +150,24 @@ def test_holdout_evaluation_rejects_absence_of_future_targets():
         model["train_end_date"] = frame.date.max()
     with pytest.raises(ValueError, match="No chronological holdout"):
         evaluate_holdout(frame, full_models)
+
+
+def test_crc_leak_rate_one_preserves_default_reservoir_behavior():
+    values = np.linspace(-1, 1, 40).reshape(20, 2)
+    default, _ = crc_stateful_features(values, units=12, seed=17)
+    explicit, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=1.0)
+    assert np.allclose(default, explicit)
+
+
+def test_crc_leaky_reservoir_changes_dynamics_without_nonfinite_values():
+    values = np.sin(np.arange(40, dtype=float) / 5).reshape(20, 2)
+    fast, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=1.0)
+    slow, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=0.2)
+    assert np.isfinite(slow).all()
+    assert not np.allclose(fast, slow)
+
+
+def test_crc_rejects_invalid_leak_rate():
+    values = np.ones((10, 2), dtype=float)
+    with pytest.raises(ValueError, match="leak_rate"):
+        crc_stateful_features(values, units=8, leak_rate=0.0)
