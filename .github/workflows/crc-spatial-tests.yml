@@ -8,6 +8,12 @@ on:
       - "backend/**"
       - "data/manifest.json"
       - "README.md"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - "index.html"
       - ".github/workflows/crc-spatial-tests.yml"
   pull_request:
     paths:
@@ -18,6 +24,9 @@ on:
       - "src/**"
       - "vite.config.ts"
       - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - "index.html"
       - ".github/workflows/crc-spatial-tests.yml"
 
 jobs:
@@ -184,3 +193,16 @@ jobs:
           name: crc-forecast-timeline-benchmark
           path: timeline_benchmark_results/
           retention-days: 30
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Build frontend
+        run: npm run build
