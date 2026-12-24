@@ -1,0 +1,60 @@
+name: CRC national aggregate smoke benchmark
+
+on:
+  push:
+    branches:
+      - feature/spatial-grid-5km
+    paths:
+      - "ML/CRC/**"
+      - "data/processed/daily_national_2024_2025.csv"
+      - ".github/workflows/crc-national-smoke-benchmark.yml"
+
+jobs:
+  national-smoke-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CRC dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r ML/CRC/requirements.txt
+      - name: Run national aggregate smoke benchmark
+        run: |
+          python -m ML.CRC.inference \
+            data/processed/daily_national_2024_2025.csv \
+            --train-fraction 0.8 \
+            --units 64 \
+            --seed 42 \
+            --model crc_national_smoke_models.pkl \
+            --predictions crc_national_smoke_predictions.csv \
+            --holdout-predictions crc_national_smoke_holdout_predictions.csv \
+            --evaluation crc_national_smoke_metrics.csv
+          echo "=== HOLDOUT METRICS (national aggregate; not spatial validation) ==="
+          cat crc_national_smoke_metrics.csv
+          echo "=== DATASET SUMMARY ==="
+          python - <<'PY'
+          import pandas as pd
+          d = pd.read_csv("data/processed/daily_national_2024_2025.csv", parse_dates=["date"])
+          print({
+              "rows": len(d),
+              "grid_cells": int(d.grid_id.nunique()),
+              "start": str(d.date.min().date()),
+              "end": str(d.date.max().date()),
+              "columns": list(d.columns),
+          })
+          PY
+      - name: Upload benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-national-smoke-benchmark
+          path: |
+            crc_national_smoke_metrics.csv
+            crc_national_smoke_holdout_predictions.csv
+            crc_national_smoke_predictions.csv
+            crc_national_smoke_models.pkl
+          retention-days: 14
