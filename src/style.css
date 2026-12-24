@@ -117,3 +117,14 @@
 .spatial-readiness-note b{color:#5c705f}
 .spatial-readiness-note span{padding:4px 7px;border-radius:3px;background:#f4f6f2}
 @media(max-width:640px){.spatial-readiness-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.spatial-readiness-panel{padding:12px}}
+
+
+/* Spatial 5 km grid layer */
+.spatial-grid-legend { display:inline-block; width:10px; height:10px; border:1px solid #a96d32; background:rgba(212,154,85,.24); margin-right:5px; }
+.spatial-grid-status { padding:9px 16px; color:#64756a; font-size:11px; border-top:1px solid #edf0eb; }
+.spatial-cell-detail { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:12px 16px; border-top:1px solid #e8ece6; background:#fbfcfa; }
+.spatial-cell-detail > div { display:flex; flex-direction:column; gap:3px; }
+.spatial-cell-detail > div:first-child { min-width:150px; margin-right:auto; }
+.spatial-cell-detail b { color:#34483b; font-size:12px; }
+.spatial-cell-detail small,.spatial-cell-detail span { color:#7b887e; font-size:10px; }
+.spatial-cell-detail strong { color:#435849; font-size:11px; font-weight:600; }
