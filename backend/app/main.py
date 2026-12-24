@@ -428,10 +428,6 @@ def spatial_grid(
     """
     from fastapi import HTTPException
 
-    grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
-    if not grid_path.is_file():
-        raise HTTPException(status_code=503, detail="The spatial grid artifact is not installed.")
-
     try:
         bounds = tuple(float(value.strip()) for value in bbox.split(","))
     except (TypeError, ValueError):
@@ -443,6 +439,10 @@ def spatial_grid(
         raise HTTPException(status_code=422, detail="bbox coordinates must be valid WGS84 bounds.")
     if not 1 <= limit <= 5000:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 5000.")
+
+    grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
+    if not grid_path.is_file():
+        raise HTTPException(status_code=503, detail="The spatial grid artifact is not installed.")
 
     try:
         import geopandas as gpd
