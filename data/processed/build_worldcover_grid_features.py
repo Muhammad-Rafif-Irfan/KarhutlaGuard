@@ -17,6 +17,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
+from rasterio.errors import WindowError
 from rasterio.features import geometry_mask
 from rasterio.windows import from_bounds
 from shapely.geometry import mapping, box
@@ -107,7 +108,15 @@ def build(grid_path: Path, tile_dir: Path, out_path: Path,
                 bounds = geom.bounds
                 window = from_bounds(*bounds, transform=src.transform)
                 window = window.round_offsets().round_lengths()
-                window = window.intersection(rasterio.windows.Window(0, 0, src.width, src.height))
+                try:
+                    window = window.intersection(
+                        rasterio.windows.Window(0, 0, src.width, src.height)
+                    )
+                except WindowError:
+                    # STRtree's intersects predicate also returns tiles that only
+                    # touch a grid cell at the nominal tile edge. Such a tile can
+                    # have no raster pixels inside the cell; skip it safely.
+                    continue
                 if window.width <= 0 or window.height <= 0:
                     continue
                 out_h = max(1, math.ceil(window.height / sample_factor))
