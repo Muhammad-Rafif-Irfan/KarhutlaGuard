@@ -44,6 +44,8 @@ def load_land_geometry(boundary_path: Path):
 
 def assign_firms_points(detections: pd.DataFrame, land_geometry, transformer: Transformer,
                         cell_size_m: float = 5000):
+    if not np.isfinite(cell_size_m) or cell_size_m <= 0:
+        raise ValueError("cell_size_m must be a positive finite number")
     required = {"latitude", "longitude", "acq_date"}
     missing = required.difference(detections.columns)
     if missing:
@@ -86,6 +88,8 @@ def assign_firms_points(detections: pd.DataFrame, land_geometry, transformer: Tr
 
 def build_firms_grid_dataset(firms_dir: Path, boundary_path: Path, start_date: str,
                              end_date: str, out_csv: Path, cell_size_m: float = 5000):
+    if not np.isfinite(cell_size_m) or cell_size_m <= 0:
+        raise ValueError("cell_size_m must be a positive finite number")
     start, end = pd.Timestamp(start_date).normalize(), pd.Timestamp(end_date).normalize()
     if start > end:
         raise ValueError("start_date must be <= end_date")
@@ -143,7 +147,8 @@ def build_firms_grid_dataset(firms_dir: Path, boundary_path: Path, start_date: s
         "source": "NASA FIRMS VIIRS_NOAA20_SP",
         "date_range_requested": [start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")],
         "grid": {"cell_size_m": cell_size_m, "measurement_crs": GRID_CRS,
-                 "grid_id_scheme": "g{resolution_km}k_{projected_col}_{projected_row}"},
+                 "grid_id_scheme": "g{resolution_km}k_{projected_col}_{projected_row}",
+                 "boundary_path": str(boundary_path)},
         "representation": "sparse positive counts; omitted pairs are zero only on covered dates",
         "covered_day_count": len(covered), "uncovered_day_count": len(full_dates) - len(covered),
         "covered_date_ranges": ranges, "chunks_used": len(used_files),
