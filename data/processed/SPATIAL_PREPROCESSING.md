@@ -121,3 +121,36 @@ The daily feature builder validates source units and preserves missing values.
 It requires the adjacent monthly file for the last day's precipitation. With
 the currently acquired archive ending at December 2025, precipitation for
 2025-12-31 remains missing until the January 2026 file is acquired.
+
+## Peatland attributes on the 5 km grid
+
+The peatland source is a harmonized SimU dataset: the workbook sheet
+`SimU_PeatType_Map` contains attributes keyed by SimU identifier, while the
+matching polygon layer provides SimU geometry. The builder joins the workbook
+to polygons by identifier, intersects those polygons with the target 5 km grid
+in EPSG:6933, and area-weights numeric peat/mineral attributes for each target
+cell. It does not infer peat presence from a centroid.
+
+Run:
+
+```bash
+python -m pip install -r data/requirements-spatial.txt
+python -m data.processed.build_peat_grid_features \
+  --grid data/processed/indonesia_grid_5km.gpkg \
+  --simu data/geographic/ind_simu_v01/SpatialReference/IND_SimU_v01.shp \
+  --workbook data/raw/indonesia_peat_dataset_v01.xlsx \
+  --out data/processed/peat_grid_5km.parquet
+python -m pytest data/processed/tests/test_peat_grid_features.py -q
+```
+
+The script detects the SimU join identifier from supported field-name variants
+and checks that the workbook key is unique. It carries numeric workbook fields
+whose names indicate peat, organic, mineral, fraction, percent, proportion,
+share, or area. Original units are retained. The output is area-weighted and
+does not convert source values to percentages automatically. Cells with no
+SimU overlap are omitted from the sparse feature file and remain missing when
+joined to the complete target grid. The metadata sidecar records match counts,
+overlap coverage, and the aggregation method.
+
+The source peat layer is a harmonized model input. Its attributes should not be
+described as field measurements at 5 km resolution.
