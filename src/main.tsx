@@ -82,6 +82,7 @@ function App() {
     let active = true
     setFirmsLoading(true)
     setFirmsError('')
+    setSelectedHotspot(null)
     const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
     const params = new URLSearchParams({ start_date: firmsStartDate, end_date: firmsEndDate, satellite: firmsSatellite })
     fetch(`${apiBase}/api/observations/firms?${params.toString()}`)
