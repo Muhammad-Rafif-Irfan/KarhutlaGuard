@@ -8,6 +8,22 @@ import { ActivityChart } from './ActivityChart'
 import { getVisibleDemoLocations } from './mapState'
 
 type Tab = 'Forest Fire Map' | 'Forecasting' | 'Forecast Insights' | 'About'
+
+type DataSource = {
+  name: string
+  status: string
+  source?: string | null
+  product_version?: string | null
+  path?: string | null
+  temporal_coverage?: string | null
+  spatial_resolution?: string | null
+  record_count?: number | null
+  caveats?: string | null
+}
+type DataSourcesPayload = { status: string; provenance_file: string; sources: DataSource[] }
+function sourceStatusLabel(status: string) {
+  return status.replaceAll('_', ' ')
+}
 const nav: { name: Tab; icon: string }[] = [
   { name: 'Forest Fire Map', icon: '◉' }, { name: 'Forecasting', icon: '⌁' }, { name: 'Forecast Insights', icon: '▥' }, { name: 'About', icon: 'ⓘ' },
 ]
@@ -21,6 +37,33 @@ function App() {
   const [demoEnabled, setDemoEnabled] = React.useState(true)
   const visibleSample = getVisibleDemoLocations(sample, demoEnabled, regionFilter)
   const [tab, setTab] = React.useState<Tab>('Forest Fire Map')
+  const [dataSources, setDataSources] = React.useState<DataSource[]>([])
+  const [sourcesLoading, setSourcesLoading] = React.useState(false)
+  const [sourcesError, setSourcesError] = React.useState('')
+  const [sourcesLoaded, setSourcesLoaded] = React.useState(false)
+  React.useEffect(() => {
+    if (!started || tab !== 'About' || sourcesLoaded || sourcesLoading) return
+    let active = true
+    setSourcesLoading(true)
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\\/$/, '')
+    fetch(`${apiBase}/api/data/sources`)
+      .then(response => {
+        if (!response.ok) throw new Error(`API returned HTTP ${response.status}`)
+        return response.json() as Promise<DataSourcesPayload>
+      })
+      .then(payload => {
+        if (!active) return
+        setDataSources(payload.sources || [])
+        setSourcesLoaded(true)
+        setSourcesError('')
+      })
+      .catch(error => {
+        if (!active) return
+        setSourcesError(error instanceof Error ? error.message : 'Unable to load the source catalog.')
+      })
+      .finally(() => { if (active) setSourcesLoading(false) })
+    return () => { active = false }
+  }, [started, tab, sourcesLoaded, sourcesLoading])
   const [menu, setMenu] = React.useState(false)
   const mapNode = React.useRef<HTMLDivElement>(null)
   const mapRef = React.useRef<maplibregl.Map | null>(null)
@@ -51,7 +94,12 @@ function App() {
 {tab === 'Forest Fire Map' && <><div className="page-heading"><div><div className="eyebrow">MONITORING OVERVIEW <span>•</span> 22 DEC 2026</div><h1>Forest Fire Map</h1><p>Explore the landscape with transparent, responsibly labeled demo data.</p></div><span className="synthetic-tag">DEMO FIXTURE</span></div><div className="map-filter-row"><label htmlFor="region-filter">Demo region</label><select id="region-filter" value={regionFilter} onChange={event => setRegionFilter(event.target.value)}><option>All Indonesia</option>{sample.map(location => <option key={location.region}>{location.region}</option>)}</select><label className="demo-toggle"><input type="checkbox" checked={demoEnabled} onChange={event => setDemoEnabled(event.target.checked)}/> Show DEMO locations</label><button className="text-action" onClick={() => { setRegionFilter('All Indonesia'); setDemoEnabled(true); mapRef.current?.flyTo({ center: [117, -2], zoom: 3.1 }) }}>Reset to Indonesia</button><span>{visibleSample.length} synthetic demo locations</span></div><section className="map-layout"><div className="panel map-panel"><div className="panel-head"><div><h2>Indonesia overview</h2><p>Illustrative regional markers · no live satellite layer</p></div><span className="map-legend"><i/> Synthetic marker</span></div><div className="map-canvas"><div ref={mapNode} className="maplibre-mount"/></div><div className="map-foot"><span><i className="legend-dot"/> {visibleSample.length} synthetic demo locations</span><span>Coordinate reference: WGS 84</span></div></div><aside className="panel summary-panel"><div className="panel-head"><div><h2>Snapshot</h2><p>Fixture summary</p></div><span className="spark">✳</span></div><div className="metric"><span>DEMO LOCATIONS</span><strong>{String(visibleSample.length).padStart(2, '0')}</strong><small>In the bundled fixture</small></div><div className="metric"><span>OBSERVATIONS</span><strong className="muted-value">—</strong><small>Live source not connected</small></div><div className="metric"><span>LAST UPDATED</span><strong className="date-value">Not available</strong><small>Fixture has no observation time</small></div><div className="mini-warning">ⓘ &nbsp; Marker values are arbitrary and have no operational meaning.</div></aside></section><section className="panel unavailable-layers"><div><b>Unavailable map layers</b><span>These sources are not connected; no coverage is implied.</span></div><button disabled>Observed FIRMS</button><button disabled>Province / admin</button><button disabled>Landcover / peatland</button><button disabled>Forecast</button></section><section className="panel records"><div className="panel-head"><div><h2>Demo locations</h2><p>Bundled synthetic fixture · not FIRMS observations</p></div><button className="text-action">Fixture details ↗</button></div><div className="table-wrap"><table><thead><tr><th>REGION</th><th>COORDINATES</th><th>DEMO INDEX <span title="Arbitrary unitless fixture value">ⓘ</span></th><th>DATA TYPE</th></tr></thead><tbody>{visibleSample.map(s => <tr key={s.region}><td><span className="region-dot"/>{s.region}</td><td className="coordinates">{s.lat}, {s.lon}</td><td><div className="index-cell"><div className="bar"><i style={{width: `${s.val * 100}%`}}/></div><span>{s.val.toFixed(2)}</span></div></td><td><span className="synthetic-tag">SYNTHETIC</span></td></tr>)}</tbody></table></div></section></>}
 {tab === 'Forecasting' && <><div className="page-heading"><div><div className="eyebrow">MODEL STATUS <span>•</span> SCHEDULED SNAPSHOTS</div><h1>Forecasting</h1><p>Forecast generation is reserved for scheduled, versioned model snapshots.</p></div></div><section className="panel forecast-intro"><div className="forecast-symbol">⌁</div><div><h2>No forecast snapshot available</h2><p>There is no model configured for this demo. Forecasts are unavailable until a scheduled pipeline publishes a reviewed snapshot.</p></div><span className="unavailable-pill">UNAVAILABLE</span></section><div className="horizon-grid">{['T+1','T+3','T+7'].map(x => <button key={x} disabled className="panel horizon"><span className="horizon-label">FORECAST HORIZON</span><b>{x}</b><span className="pending-label">◷ &nbsp; Pending</span><small>Not supported in this demo</small></button>)}</div><section className="panel note-panel"><span className="note-icon">ⓘ</span><div><b>Scheduled-only generation</b><p>No inference can be triggered from this interface. The latest snapshot endpoint reports unavailable and all horizons remain pending.</p></div></section></>}
 {tab === 'Forecast Insights' && <><div className="page-heading"><div><div className="eyebrow">EXPLORATION <span>•</span> DEMO FIXTURE</div><h1>Forecast Insights</h1><p>A small view of the bundled synthetic fixture, with no model output.</p></div></div><section className="panel chart-panel"><div className="panel-head"><div><h2>Illustrative activity index</h2><p>Arbitrary unitless values · not risk or probability</p></div><span className="synthetic-tag">SYNTHETIC FIXTURE</span></div><ActivityChart data={sample.map(s => ({ name: s.region.split(' ')[0], value: s.val }))} /><div className="chart-disclaimer">ⓘ &nbsp; Fixture values are hand-authored for display. They are not observations, validated predictions, or evidence of fire risk.</div></section><section className="panel scenario"><div className="scenario-copy"><span className="scenario-icon">◇</span><div><span className="eyebrow">WHAT-IF EXPLORER</span><h2>Scenario analysis unavailable</h2><p>No validated model is available to estimate scenario outcomes. Causal effects cannot be inferred from this fixture.</p></div></div><button className="disabled-button" disabled>Explore a scenario &nbsp; ↗</button></section></>}
-{tab === 'About' && <><div className="page-heading"><div><div className="eyebrow">PROJECT NOTES <span>•</span> TRANSPARENCY FIRST</div><h1>About KarhutlaGuard</h1><p>An early interface concept for exploring forest fire monitoring workflows.</p></div></div><section className="about-grid"><article className="panel about-card"><span className="about-icon">✳</span><h2>Purpose</h2><p>KarhutlaGuard is a prototype concept for making forest fire information easier to inspect. This build demonstrates interface structure and data status handling only.</p></article><article className="panel about-card"><span className="about-icon">◉</span><h2>Data provenance</h2><p>The only included records are hand-authored synthetic demo fixtures. No external data services or paid APIs are used. They do not represent real fires.</p></article><article className="panel about-card"><span className="about-icon">⌁</span><h2>Forecast status</h2><p>No forecasting model, training data, validation, or operational pipeline is present. T+1, T+3, and T+7 are pending and unsupported.</p></article></section><section className="panel limitations"><div><span className="eyebrow">CURRENT LIMITATIONS</span><h2>Demo only. No operational claims.</h2><p>Do not use this interface or its fixture values for emergency response, policy, investment, or land management decisions.</p></div><div className="limit-tags"><span>NO LIVE OBSERVATIONS</span><span>NO MODEL METRICS</span><span>NO VALIDATED PREDICTIONS</span><span>NO CAUSAL CLAIMS</span></div></section><div className="about-foot">Built for transparent prototyping <span>·</span> KarhutlaGuard MVP</div></>}
+{tab === 'About' && <><div className="page-heading"><div><div className="eyebrow">PROJECT NOTES <span>•</span> TRANSPARENCY FIRST</div><h1>About KarhutlaGuard</h1><p>An early interface concept for exploring forest fire monitoring workflows.</p></div></div><section className="about-grid"><article className="panel about-card"><span className="about-icon">✳</span><h2>Purpose</h2><p>KarhutlaGuard is a prototype concept for making forest fire information easier to inspect. This build demonstrates interface structure and data status handling only.</p></article><article className="panel about-card"><span className="about-icon">◉</span><h2>Data provenance</h2><p>The map still displays a hand-authored synthetic fixture. Separately, the project maintains a provenance catalog for acquired reference datasets, with coverage gaps and limitations shown explicitly.</p></article><article className="panel about-card"><span className="about-icon">⌁</span><h2>Forecast status</h2><p>No forecasting model, training data, validation, or operational pipeline is present. T+1, T+3, and T+7 are pending and unsupported.</p></article></section><section className="panel source-catalog"><div className="panel-head"><div><h2>Dataset source catalog</h2><p>Loaded from the backend provenance manifest · not a claim of model-ready coverage</p></div><span className="catalog-source">data/manifest.json</span></div>
+{sourcesLoading && <div className="catalog-message">Loading dataset provenance…</div>}
+{sourcesError && <div className="catalog-message catalog-error"><span>Could not load the source catalog: {sourcesError}</span><button onClick={() => { setSourcesLoaded(false); setSourcesError('') }}>Retry</button></div>}
+{!sourcesLoading && !sourcesError && sourcesLoaded && dataSources.length === 0 && <div className="catalog-message">The manifest contains no dataset records.</div>}
+{!sourcesLoading && !sourcesError && dataSources.length > 0 && <div className="table-wrap"><table className="source-table"><thead><tr><th>DATASET</th><th>ACQUISITION STATUS</th><th>TEMPORAL COVERAGE</th><th>RESOLUTION</th><th>RECORDS</th></tr></thead><tbody>{dataSources.map(source => <tr key={source.name}><td><b>{source.name}</b><small>{source.source || source.product_version || source.path || 'Source details not listed'}</small>{source.caveats && <details><summary>Limitations</summary><p>{source.caveats}</p></details>}</td><td><span className="source-status">{sourceStatusLabel(source.status)}</span></td><td>{source.temporal_coverage || 'Not specified'}</td><td>{source.spatial_resolution || 'Not specified'}</td><td>{source.record_count == null ? '—' : source.record_count.toLocaleString()}</td></tr>)}</tbody></table></div>}
+<div className="catalog-footnote">Acquired samples may be partial. Missing coverage is not zero activity; FIRMS thermal anomalies are not confirmed fires.</div></section><section className="panel limitations"><div><span className="eyebrow">CURRENT LIMITATIONS</span><h2>Demo only. No operational claims.</h2><p>Do not use this interface or its fixture values for emergency response, policy, investment, or land management decisions.</p></div><div className="limit-tags"><span>NO LIVE OBSERVATIONS</span><span>NO MODEL METRICS</span><span>NO VALIDATED PREDICTIONS</span><span>NO CAUSAL CLAIMS</span></div></section><div className="about-foot">Built for transparent prototyping <span>·</span> KarhutlaGuard MVP</div></>}
 <footer>KarhutlaGuard <span>·</span> Synthetic demo only <span className="footer-right">Transparency before prediction</span></footer></div></main></div>
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)
