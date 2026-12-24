@@ -1,5 +1,6 @@
 from pathlib import Path
 import csv
+import json
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
@@ -7,6 +8,7 @@ from typing import Literal
 
 app = FastAPI(title="KarhutlaGuard Demo API", version="0.1.0")
 FIXTURE = Path(__file__).resolve().parents[2] / "data" / "demo" / "observations.csv"
+MANIFEST = Path(__file__).resolve().parents[2] / "data" / "manifest.json"
 
 
 class DemoRecord(BaseModel):
@@ -96,3 +98,44 @@ def scenario(request: ScenarioRequest):
     if not request.illustrative_toy_demo:
         return ScenarioResponse(status="unavailable", disclaimer="No validated model is configured; scenario analysis is unavailable.")
     return ScenarioResponse(status="illustrative", disclaimer="Hypothetical toy arithmetic only; this is not a forecast or causal estimate.", result={"rainfall_change_pct": request.rainfall_change_pct, "illustrative_index_delta": round(-request.rainfall_change_pct * 0.002, 3)})
+
+
+
+class DataSourceRecord(BaseModel):
+    name: str
+    status: str
+    source: str | None = None
+    product_version: str | None = None
+    path: str | None = None
+    temporal_coverage: str | None = None
+    spatial_resolution: str | None = None
+    record_count: int | None = None
+    caveats: str | None = None
+
+
+class DataSourcesResponse(BaseModel):
+    status: Literal["catalog_available"] = "catalog_available"
+    provenance_file: str = "data/manifest.json"
+    sources: list[DataSourceRecord]
+
+
+@app.get("/api/data/sources", response_model=DataSourcesResponse)
+def data_sources():
+    """Expose source provenance and limitations without implying data readiness."""
+    with MANIFEST.open(encoding="utf-8") as source:
+        manifest = json.load(source)
+
+    records = []
+    for item in manifest.get("datasets", []):
+        records.append(DataSourceRecord(
+            name=item["name"],
+            status=item["status"],
+            source=item.get("source"),
+            product_version=item.get("product_version"),
+            path=item.get("path"),
+            temporal_coverage=item.get("temporal_coverage"),
+            spatial_resolution=item.get("spatial_resolution"),
+            record_count=item.get("record_count"),
+            caveats=item.get("gaps_and_caveats"),
+        ))
+    return DataSourcesResponse(sources=records)
