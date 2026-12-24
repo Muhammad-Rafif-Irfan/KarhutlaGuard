@@ -64,7 +64,7 @@ def load_data(path: Path):
     dates = df.loc[valid, "date"]
     if (data.hotspot_count < 0).any():
         raise ValueError("hotspot_count must be nonnegative")
-    raw = data.to_numpy(float)
+    raw = data.to_numpy(dtype=float, copy=True)
     for i, name in enumerate(cols):
         normalized = "".join(ch for ch in name.lower() if ch.isalnum())
         if i == 0 or any(token in normalized for token in ("rain", "precip", "runoff")):
