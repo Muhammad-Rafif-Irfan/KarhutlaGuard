@@ -14,38 +14,48 @@ all input products have 5 km native resolution.
 - IDs encode the global projected grid column, row, and cell size, so they do
   not depend on feature ordering or the number of cells intersecting Indonesia.
 
-Install dependencies:
+Install dependencies and build the grid:
 
 ```bash
 python -m pip install -r data/requirements-spatial.txt
-```
-
-Build the grid:
-
-```bash
 python -m data.processed.build_spatial_grid \
   --boundary data/geographic/indonesia_admin0.geojson \
   --cell-size-m 5000 \
   --out data/processed/indonesia_grid_5km.gpkg
-```
-
-Run the focused tests:
-
-```bash
 python -m pytest data/processed/tests/test_spatial_grid.py -q
 ```
 
-The generated GeoPackage is a derived artifact and should be generated locally
-or in the data pipeline, rather than committed as a large binary by default.
+## FIRMS spatial aggregation
+
+The historical FIRMS pipeline maps each valid VIIRS NOAA-20 SP detection into
+the stable 5 km grid using EPSG:6933. Points outside the Indonesia ADM0 geometry
+are excluded. All confidence classes are retained, consistent with the
+historical national aggregation.
+
+Build the sparse grid-day detection table:
+
+```bash
+python -m data.processed.build_firms_grid_dataset \
+  --start 2024-01-01 --end 2025-12-31 \
+  --firms-dir data/raw/firms_history \
+  --boundary data/geographic/indonesia_admin0.geojson \
+  --out data/processed/firms_grid_5km_2024_2025.csv
+python -m pytest data/processed/tests/test_firms_grid_dataset.py -q
+```
+
+The CSV is intentionally sparse: it contains only grid/date pairs with one or
+more detections. Its `.meta.json` sidecar records dates actually covered by
+successfully acquired FIRMS chunks. On a covered date, an omitted grid/date
+pair means zero detections. On an uncovered date, the value is missing, not
+zero. Keep that distinction when constructing model-ready daily panels.
+
+The generated GeoPackage and CSV are derived artifacts. Generate them locally
+or in the data pipeline rather than committing large outputs by default.
 
 ## Source-resolution policy
 
-Never interpret resampling as new source information. For example, ERA5-Land
-has a native grid of roughly 0.1 degrees (about 9–11 km across Indonesia).
-When its values are joined to this 5 km target grid, record the source product,
-native resolution, resampling/assignment method, and timestamp. Do not describe
-the meteorological field as natively observed at 5 km.
-
-The next ingestion stage should spatially aggregate FIRMS point detections to
-these cells, and separately map coarser meteorological values with an explicit
-method (nearest-cell assignment or area-weighted aggregation/intersection).
+Never interpret resampling as new source information. ERA5-Land has a native
+grid of roughly 0.1 degrees (about 9–11 km across Indonesia). When its values
+are joined to this 5 km target grid, record the source product, native
+resolution, spatial assignment/aggregation method, and timestamp. Do not
+describe the meteorological field as natively observed at 5 km.
