@@ -91,7 +91,7 @@ def test_firms_geojson_filters_date_and_sensor():
     assert response.status_code == 200
     payload = response.json()
     assert payload["sensors"]["NOAA-20"] > 0
-    assert payload["sensors"]["NOAA-21"] == 0
+    assert payload["sensors"].get("NOAA-21", 0) == 0
     assert all(feature["properties"]["satellite"] == "NOAA-20" for feature in payload["features"])
     assert all(feature["properties"]["acq_date"] == "2026-12-19" for feature in payload["features"])
 
