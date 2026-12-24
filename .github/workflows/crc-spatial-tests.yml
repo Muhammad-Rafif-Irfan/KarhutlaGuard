@@ -85,9 +85,9 @@ jobs:
           retention-days: 14
 
 
-  capacity-comparison-benchmark:
+  hyperparameter-tuning:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,28 +98,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install benchmark dependencies
+      - name: Install tuning dependencies
         run: |
-          python -m pip install -r ML/CRC/requirements.txt matplotlib
+          python -m pip install -r ML/CRC/requirements.txt
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Run rolling CRC / RNN / GRU / LSTM benchmark
+      - name: Run validation-only hyperparameter tuning
         run: |
-          python -m ML.CRC.benchmark_capacity_comparison \
+          python -m ML.CRC.tune_hyperparameters \
             --data data/processed/daily_national_2024_2025.csv \
-            --out benchmark_results \
-            --seeds 3 \
-            --epochs 120 \
-            --patience 15 \
-            --lookback 14 \
-            --train-days 365 \
-            --valid-days 60 \
-            --test-days 60 \
-            --step-days 60
-      - name: Upload benchmark tables and plots
+            --out tuning_results \
+            --seed 42 \
+            --epochs 60 \
+            --patience 8
+      - name: Upload tuning results
         uses: actions/upload-artifact@v4
         with:
-          name: crc-rnn-lstm-capacity-benchmark
-          path: benchmark_results/
+          name: crc-hyperparameter-tuning
+          path: tuning_results/
           retention-days: 30
 
   timeline-forecast-benchmark:
