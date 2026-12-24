@@ -116,6 +116,11 @@ def build(
 
     firms_path = firms_path.resolve()
     firms = pd.read_csv(firms_path, dtype={"grid_id": str})
+    firms["grid_id"] = firms.grid_id.astype(str)
+    firms["date"] = pd.to_datetime(firms.date).dt.strftime("%Y-%m-%d")
+    if firms.duplicated(["grid_id", "date"]).any():
+        raise ValueError("FIRMS input contains duplicate grid_id/date keys")
+    firms_by_date = {day: part for day, part in firms.groupby("date", sort=False)}
     coverage_path = firms_path.with_suffix(".meta.json")
     if not coverage_path.exists():
         raise FileNotFoundError(f"FIRMS coverage metadata is required: {coverage_path}")
@@ -139,24 +144,30 @@ def build(
         era_month["date"] = pd.to_datetime(era_month.date).dt.strftime("%Y-%m-%d")
         if era_month.duplicated(["grid_id", "date"]).any():
             raise ValueError(f"Duplicate grid_id/date keys in {era_path}")
+        era_by_date = {day: part for day, part in era_month.groupby("date", sort=False)}
         out_path = out_dir / f"karhutlaguard_grid_daily_{period}.parquet"
         if out_path.exists():
             raise FileExistsError(f"Refusing to overwrite existing output: {out_path}")
         writer = None
+        completed = False
         try:
             for date in pd.period_range(period.start_time, period.end_time, freq="D"):
                 date_str = date.strftime("%Y-%m-%d")
-                era_day = era_month.loc[era_month.date == date_str]
+                era_day = era_by_date.get(date_str, era_month.iloc[0:0])
+                day_firms = firms_by_date.get(date_str, firms.iloc[0:0])
                 panel = build_daily_panel(
-                    grid, era_day, firms, covered_dates, date_str, peat, worldcover
+                    grid, era_day, day_firms, covered_dates, date_str, peat, worldcover
                 )
                 table = pa.Table.from_pandas(panel, preserve_index=False)
                 if writer is None:
                     writer = pq.ParquetWriter(out_path, table.schema, compression="zstd")
                 writer.write_table(table)
+            completed = True
         finally:
             if writer is not None:
                 writer.close()
+            if not completed and out_path.exists():
+                out_path.unlink()
         written.append({"month": str(period), "file": out_path.name})
     manifest = {
         "dataset": "KarhutlaGuard grid-daily feature panel",
