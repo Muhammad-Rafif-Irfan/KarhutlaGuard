@@ -4,13 +4,14 @@ import numpy as np
 import torch
 from torch import nn
 from sklearn.linear_model import Ridge
-from ML.CRC.benchmark_capacity_comparison import RecurrentRegressor, make_samples
+from ML.CRC.benchmark_common import RecurrentRegressor, make_samples
 from ML.CRC.best_benchmark_configs import BEST_CONFIGS
 from ML.CRC.crc_sparse import crc_stateful_features
 
 def predict_fold(model_name,horizon,scaled,train_end,val_end,test_end,seed,epochs,patience,units_override=None):
     cfg=BEST_CONFIGS[model_name][horizon]
-    units=units_override or cfg["units"]\n    lookback=cfg.get("lookback",14)
+    units=units_override or cfg["units"]
+    lookback=cfg.get("lookback",14)
     train_targets=np.arange(lookback-1+horizon,train_end)
     val_targets=np.arange(train_end,val_end)
     test_targets=np.arange(val_end,test_end)
@@ -56,6 +57,6 @@ def predict_fold(model_name,horizon,scaled,train_end,val_end,test_end,seed,epoch
         with torch.no_grad(): pred=net(torch.tensor(
             np.stack([scaled[o-lookback+1:o+1] for o in test_origins]),dtype=torch.float32)).numpy()
         total=int(sum(p.numel() for p in net.parameters() if p.requires_grad))
-        details={"units":cfg["units"],"lookback":lookback,"trainable_params":total,
+        details={"units":units,"lookback":lookback,"trainable_params":total,
                  "fixed_params":0,"total_params":total}
     return test_targets,pred,details
