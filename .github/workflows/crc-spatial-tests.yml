@@ -7,6 +7,9 @@ on:
       - "ML/CRC/**"
       - "backend/**"
       - "data/manifest.json"
+      - "data/processed/**"
+      - "data/requirements-spatial.txt"
+      - "data/geographic/**"
       - "README.md"
       - "src/**"
       - "package.json"
@@ -83,3 +86,22 @@ jobs:
         run: npm ci
       - name: Build frontend
         run: npm run build
+
+  spatial-preprocessing-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            data/processed
+            data/requirements-spatial.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: data/requirements-spatial.txt
+      - name: Install spatial preprocessing dependencies
+        run: python -m pip install -r data/requirements-spatial.txt pytest
+      - name: Run spatial preprocessing tests
+        run: python -m pytest data/processed/tests -q
