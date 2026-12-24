@@ -107,3 +107,13 @@
 .firms-records .table-wrap tbody tr:focus-visible{outline:2px solid #56865c;outline-offset:-2px}
 .firms-records .table-wrap tbody tr.firms-row-selected{background:#edf5eb}
 .firms-records .table-wrap tbody tr.firms-row-selected td:first-child{box-shadow:inset 3px 0 #56865c}
+.spatial-readiness-panel{margin:18px 0;padding:16px 18px}
+.spatial-readiness-message{margin:0 0 12px;color:#56675a;font-size:10px;line-height:1.55}
+.spatial-readiness-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.spatial-readiness-metrics>div{padding:10px;border:1px solid #e7ede6;border-radius:5px;background:#fbfcfa}
+.spatial-readiness-metrics span{display:block;color:#8a968b;font-size:8px;letter-spacing:.06em}
+.spatial-readiness-metrics strong{display:block;margin-top:5px;color:#405a45;font-size:13px;font-weight:650}
+.spatial-readiness-note{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;color:#829087;font-size:8px;line-height:1.45}
+.spatial-readiness-note b{color:#5c705f}
+.spatial-readiness-note span{padding:4px 7px;border-radius:3px;background:#f4f6f2}
+@media(max-width:640px){.spatial-readiness-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.spatial-readiness-panel{padding:12px}}
