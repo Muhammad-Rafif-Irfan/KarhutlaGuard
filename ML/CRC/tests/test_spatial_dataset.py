@@ -54,8 +54,7 @@ def test_missing_dynamic_day_is_not_imputed():
     panel = sample_panel()
     panel.loc[(panel.grid_id == "g1") & (panel.date == pd.Timestamp("2024-01-07")), "tp_daily_mm"] = np.nan
     prepared, _ = prepare_crc_frame(panel, min_segment_days=9)
-    dates = prepared.loc[prepared.grid_id == "g1", "date"]
-    assert dates.max() == pd.Timestamp("2024-01-06")
+    assert "g1" not in set(prepared.grid_id)  # neither side of the gap reaches nine complete days
 
 
 def test_rejects_duplicate_grid_date_keys():
