@@ -17,8 +17,8 @@ from torch import nn
 from sklearn.linear_model import BayesianRidge, Ridge
 
 from ML.CRC.crc_sparse import crc_stateful_features
-from ML.CRC.benchmark_capacity_comparison import (
-    RecurrentRegressor, load_data, scale_fold, make_samples, parameter_count,
+from ML.CRC.benchmark_common import (
+    RecurrentRegressor, load_data, scale_fold, make_samples,
 )
 
 HORIZONS = (1, 3, 7)
