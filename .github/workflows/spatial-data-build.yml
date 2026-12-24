@@ -1,6 +1,11 @@
 name: Spatial data pipeline build
 
 on:
+  push:
+    branches:
+      - feature/spatial-grid-5km
+    paths:
+      - .github/workflows/spatial-data-build.yml
   workflow_dispatch:
     inputs:
       start_month:
@@ -26,6 +31,14 @@ on:
 
 permissions:
   contents: read
+
+# Push-triggered validation intentionally runs a one-month pilot without optional static layers.
+# Full-period processing remains available through workflow_dispatch after the workflow is on the default branch.
+env:
+  START_MONTH: ${{ inputs.start_month || '2024-01' }}
+  END_MONTH: ${{ inputs.end_month || '2024-01' }}
+  INCLUDE_PEAT: ${{ inputs.include_peat || false }}
+  INCLUDE_WORLDCOVER: ${{ inputs.include_worldcover || false }}
 
 jobs:
   prepare-grid-firms:
@@ -61,8 +74,8 @@ jobs:
       - name: Aggregate historical FIRMS detections
         run: |
           python -m data.processed.build_firms_grid_dataset \
-            --start "${{ inputs.start_month }}-01" \
-            --end "$(python -c 'import calendar,sys; y,m=map(int,sys.argv[1].split("-")); print(f"{y:04d}-{m:02d}-{calendar.monthrange(y,m)[1]:02d}")' "${{ inputs.end_month }}")" \
+            --start "${{ env.START_MONTH }}-01" \
+            --end "$(python -c 'import calendar,sys; y,m=map(int,sys.argv[1].split("-")); print(f"{y:04d}-{m:02d}-{calendar.monthrange(y,m)[1]:02d}")' "${{ env.END_MONTH }}")" \
             --firms-dir data/raw/firms_history \
             --boundary data/geographic/indonesia_admin0.geojson \
             --out data/processed/firms_grid_5km.csv
@@ -118,8 +131,8 @@ jobs:
             --mapping data/processed/era5land_to_grid_5km.csv \
             --input-dir data/raw/era5land_history \
             --out-dir data/processed/era5land_grid_daily \
-            --start-month "${{ inputs.start_month }}" \
-            --end-month "${{ inputs.end_month }}"
+            --start-month "${{ env.START_MONTH }}" \
+            --end-month "${{ env.END_MONTH }}"
 
       - name: Upload ERA5-Land outputs
         uses: actions/upload-artifact@v4
@@ -161,7 +174,7 @@ jobs:
           path: data/processed
 
       - name: Build harmonized peatland features
-        if: ${{ inputs.include_peat }}
+        if: ${{ env.INCLUDE_PEAT }}
         run: |
           python -m data.processed.build_peat_grid_features \
             --grid data/processed/indonesia_grid_5km.gpkg \
@@ -170,7 +183,7 @@ jobs:
             --out data/processed/peat_grid_5km.parquet
 
       - name: Build WorldCover class fractions
-        if: ${{ inputs.include_worldcover }}
+        if: ${{ env.INCLUDE_WORLDCOVER }}
         run: |
           python -m data.processed.build_worldcover_grid_features \
             --grid data/processed/indonesia_grid_5km.gpkg \
@@ -235,10 +248,10 @@ jobs:
         run: |
           PEAT_ARGS=()
           WORLDCOVER_ARGS=()
-          if [ "${{ inputs.include_peat }}" = "true" ]; then
+          if [ "${{ env.INCLUDE_PEAT }}" = "true" ]; then
             PEAT_ARGS=(--peat data/processed/peat_grid_5km.parquet)
           fi
-          if [ "${{ inputs.include_worldcover }}" = "true" ]; then
+          if [ "${{ env.INCLUDE_WORLDCOVER }}" = "true" ]; then
             WORLDCOVER_ARGS=(--worldcover data/processed/worldcover_grid_5km.parquet)
           fi
           python -m data.processed.build_grid_daily_dataset \
@@ -247,8 +260,8 @@ jobs:
             --era5-dir data/processed/era5land_grid_daily \
             "${PEAT_ARGS[@]}" "${WORLDCOVER_ARGS[@]}" \
             --out-dir data/processed/model_dataset \
-            --start-month "${{ inputs.start_month }}" \
-            --end-month "${{ inputs.end_month }}"
+            --start-month "${{ env.START_MONTH }}" \
+            --end-month "${{ env.END_MONTH }}"
 
       - name: Validate assembled dataset
         run: python -m pytest data/processed/tests -q
