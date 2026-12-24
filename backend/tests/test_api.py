@@ -141,3 +141,42 @@ def test_firms_insights_can_filter_to_one_sensor_and_day():
     assert payload["total_detections"] == sum(item["detections"] for item in payload["daily"])
     assert all(item["noaa21"] == 0 for item in payload["daily"])
     assert all(item["noaa20"] == item["detections"] for item in payload["daily"])
+
+
+def test_spatial_readiness_is_explicit_when_ci_artifact_is_not_installed(monkeypatch, tmp_path):
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    response = client.get("/api/spatial/readiness")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "artifact_not_installed"
+    assert payload["available"] is False
+    assert payload["grid_available"] is False
+    assert payload["panel_available"] is False
+    assert payload["map_layer_available"] is False
+    assert "not installed" in payload["message"].lower()
+
+
+def test_spatial_readiness_marks_one_month_panel_as_pilot(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (tmp_path / "indonesia_grid_5km.gpkg").write_bytes(b"test-grid-placeholder")
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "grid_cells": 83694,
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": [{"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}],
+        "peat_features_included": True,
+        "worldcover_features_included": True,
+    }), encoding="utf-8")
+
+    payload = client.get("/api/spatial/readiness").json()
+    assert payload["status"] == "pilot_available"
+    assert payload["available"] is False
+    assert payload["grid_cells"] == 83694
+    assert payload["months_available"] == ["2024-01"]
+    assert payload["map_layer_available"] is False
