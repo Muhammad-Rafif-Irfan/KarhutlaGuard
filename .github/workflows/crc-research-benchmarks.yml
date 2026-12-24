@@ -1,0 +1,151 @@
+name: CRC research benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_tuning:
+        description: "Run hyperparameter tuning"
+        required: true
+        type: boolean
+        default: false
+      run_forecast_benchmarks:
+        description: "Run timeline and capacity benchmarks"
+        required: true
+        type: boolean
+        default: true
+      run_national_smoke:
+        description: "Run national aggregate smoke benchmark"
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  hyperparameter-tuning:
+    if: inputs.run_tuning
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ML/CRC
+            data/processed/daily_national_2024_2025.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tuning dependencies
+        run: |
+          python -m pip install -r ML/CRC/requirements.txt matplotlib
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run validation-only hyperparameter tuning
+        run: |
+          python -m ML.CRC.tune_hyperparameters \
+            --data data/processed/daily_national_2024_2025.csv \
+            --out tuning_results --seed 42 --seeds 3 --epochs 80 --patience 10
+      - name: Upload tuning results
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-hyperparameter-tuning
+          path: tuning_results/
+          retention-days: 30
+
+  timeline-forecast-benchmark:
+    if: inputs.run_forecast_benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ML/CRC
+            data/processed/daily_national_2024_2025.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: |
+          python -m pip install -r ML/CRC/requirements.txt matplotlib
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run timeline forecast benchmark
+        run: |
+          python -m ML.CRC.benchmark_timeline \
+            --data data/processed/daily_national_2024_2025.csv \
+            --out timeline_benchmark_results --seeds 3 --epochs 120 --patience 15 \
+            --train-days 365 --valid-days 60 --test-days 60 --step-days 60
+      - name: Upload timeline benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-forecast-timeline-benchmark
+          path: timeline_benchmark_results/
+          retention-days: 30
+
+  capacity-parameter-benchmark:
+    if: inputs.run_forecast_benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ML/CRC
+            data/processed/daily_national_2024_2025.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: |
+          python -m pip install -r ML/CRC/requirements.txt matplotlib
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run capacity and parameter benchmark
+        run: |
+          python -m ML.CRC.benchmark_capacity_comparison \
+            --data data/processed/daily_national_2024_2025.csv \
+            --out capacity_benchmark_results --seeds 3 --epochs 120 --patience 15 \
+            --train-days 365 --valid-days 60 --test-days 60 --step-days 60
+      - name: Upload capacity benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-tuned-capacity-benchmark
+          path: capacity_benchmark_results/
+          retention-days: 30
+
+  national-aggregate-smoke-benchmark:
+    if: inputs.run_national_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ML/CRC
+            data/processed/daily_national_2024_2025.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: ML/CRC/requirements.txt
+      - name: Install CRC dependencies
+        run: python -m pip install -r ML/CRC/requirements.txt
+      - name: Run national aggregate smoke benchmark
+        run: |
+          python -m ML.CRC.inference data/processed/daily_national_2024_2025.csv \
+            --train-fraction 0.8 --units 64 --seed 42 \
+            --model crc_national_smoke_models.pkl \
+            --predictions crc_national_smoke_predictions.csv \
+            --holdout-predictions crc_national_smoke_holdout_predictions.csv \
+            --evaluation crc_national_smoke_metrics.csv
+          cat crc_national_smoke_metrics.csv
+      - name: Upload benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-national-smoke-benchmark
+          path: |
+            crc_national_smoke_metrics.csv
+            crc_national_smoke_holdout_predictions.csv
+            crc_national_smoke_predictions.csv
+            crc_national_smoke_models.pkl
+          retention-days: 14
