@@ -1,0 +1,27 @@
+name: CRC spatial dataset tests
+
+on:
+  push:
+    branches: [feature/spatial-grid-5km]
+    paths:
+      - "ML/CRC/**"
+      - ".github/workflows/crc-spatial-tests.yml"
+  pull_request:
+    paths:
+      - "ML/CRC/**"
+      - ".github/workflows/crc-spatial-tests.yml"
+
+jobs:
+  crc-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: ML/CRC/requirements.txt
+      - name: Install CRC dependencies
+        run: python -m pip install -r ML/CRC/requirements.txt pytest
+      - name: Run CRC tests
+        run: python -m pytest ML/CRC/tests -q
