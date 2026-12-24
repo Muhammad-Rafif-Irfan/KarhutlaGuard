@@ -44,8 +44,8 @@ def prepare_crc_frame(
     peat_attributes=(),
     min_segment_days: int = 30,
 ) -> tuple[pd.DataFrame, dict]:
-    if min_segment_days < 9:
-        raise ValueError("min_segment_days must be at least 9 for T+7 training")
+    if min_segment_days < 12:
+        raise ValueError("min_segment_days must be at least 12 for a default 80/20 chronological split and T+7 training")
     required = set(KEYS + [TARGET_IN, "firms_covered", *DYNAMIC_FEATURES])
     missing = required - set(panel.columns)
     if missing:
