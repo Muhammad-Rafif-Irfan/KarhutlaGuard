@@ -49,13 +49,41 @@ successfully acquired FIRMS chunks. On a covered date, an omitted grid/date
 pair means zero detections. On an uncovered date, the value is missing, not
 zero. Keep that distinction when constructing model-ready daily panels.
 
-The generated GeoPackage and CSV are derived artifacts. Generate them locally
-or in the data pipeline rather than committing large outputs by default.
+## ERA5-Land source-cell mapping
+
+ERA5-Land is retained at its native grid. The mapping builder creates a
+time-invariant lookup from each 5 km target-cell centroid to its nearest
+ERA5-Land native grid-cell centre. It writes one row per target cell, including
+the native latitude/longitude indices, source coordinates, and great-circle
+distance. It does **not** copy meteorological values into every target cell,
+interpolate fields, or increase source resolution.
+
+Build the lookup after generating the target GeoPackage:
+
+```bash
+python -m data.processed.build_era5land_grid_mapping \
+  --grid data/processed/indonesia_grid_5km.gpkg \
+  --source data/raw/era5land_history/era5land_2024-01.nc \
+  --out data/processed/era5land_to_grid_5km.csv
+python -m pytest data/processed/tests/test_era5land_grid_mapping.py -q
+```
+
+The CSV has a JSON sidecar with source file, coordinate dimensions, verified
+variables, mapping method, and nearest-source distance statistics. The
+lookup is based on the first monthly file's coordinate grid; all monthly
+files must use the same grid before this lookup is reused.
+
+The downloaded history contains two snapshots per day (00:00 and 12:00 UTC).
+This mapping step does not convert those snapshots into daily statistics.
+In particular, `tp` is preserved as supplied: do not average its two values
+or call either snapshot a daily precipitation total without first verifying
+the ERA5-Land accumulation convention and the exact timestamps in the files.
+Missing values must remain missing.
 
 ## Source-resolution policy
 
 Never interpret resampling as new source information. ERA5-Land has a native
 grid of roughly 0.1 degrees (about 9–11 km across Indonesia). When its values
-are joined to this 5 km target grid, record the source product, native
-resolution, spatial assignment/aggregation method, and timestamp. Do not
-describe the meteorological field as natively observed at 5 km.
+are joined to this 5 km target grid, retain the source-cell indices,
+coordinates, mapping method, and distance. Do not describe the meteorological
+field as natively observed at 5 km.
