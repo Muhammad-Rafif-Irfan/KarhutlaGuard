@@ -68,3 +68,37 @@ def test_local_frontend_origin_can_read_api():
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_firms_geojson_exposes_only_labeled_acquired_hotspot_detections():
+    response = client.get("/api/observations/firms")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "acquired_limited_sample"
+    assert payload["record_type"] == "satellite_hotspot_detection"
+    assert payload["is_confirmed_fire"] is False
+    assert payload["feature_count"] == len(payload["features"])
+    assert payload["sensors"] == {"NOAA-20": 660, "NOAA-21": 709}
+    assert all(feature["geometry"]["type"] == "Point" for feature in payload["features"])
+    assert all(feature["properties"]["record_type"] == "satellite_hotspot_detection" for feature in payload["features"])
+
+
+def test_firms_geojson_filters_date_and_sensor():
+    response = client.get(
+        "/api/observations/firms",
+        params={"start_date": "2026-12-19", "end_date": "2026-12-19", "satellite": "NOAA-20"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sensors"]["NOAA-20"] > 0
+    assert payload["sensors"]["NOAA-21"] == 0
+    assert all(feature["properties"]["satellite"] == "NOAA-20" for feature in payload["features"])
+    assert all(feature["properties"]["acq_date"] == "2026-12-19" for feature in payload["features"])
+
+
+def test_firms_geojson_rejects_invalid_date_range():
+    response = client.get(
+        "/api/observations/firms",
+        params={"start_date": "2026-12-23", "end_date": "2026-12-19"},
+    )
+    assert response.status_code == 422
