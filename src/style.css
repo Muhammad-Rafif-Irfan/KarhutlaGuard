@@ -18,3 +18,23 @@
 .insight-bars i { display: block; width: 17px; min-height: 3px; border-radius: 4px 4px 0 0; background: #d97745; }
 .insight-bars i + i { background: #347e91; }
 .sensor-21-legend { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #347e91; }
+
+
+/* Interactive FIRMS map details */
+.sensor-summary { display: grid; gap: 9px; padding: 2px 0 14px; border-bottom: 1px solid #edf1ed; }
+.sensor-summary > div { display: flex; align-items: center; gap: 7px; color: #7f8d82; font-size: 9px; }
+.sensor-summary b { margin-left: auto; color: #405447; font-size: 10px; font-variant-numeric: tabular-nums; }
+.sensor-20-legend,.sensor-21-legend { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.sensor-20-legend { background: #d97745; }
+.sensor-21-legend { background: #347e91; }
+.hotspot-detail { margin: 12px 0; padding: 11px; border: 1px solid #e1e9e1; border-radius: 5px; background: #fafcf9; }
+.hotspot-detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.hotspot-detail-head b { color: #526656; font-size: 9px; }
+.hotspot-detail .text-action { margin: 0; padding: 0; }
+.hotspot-sensor { display: inline-block; margin-bottom: 6px; padding: 3px 5px; border-radius: 3px; background: #edf3ef; color: #607865; font-size: 8px; font-weight: 700; }
+.hotspot-detail > strong { display: block; color: #3d5143; font-size: 10px; font-variant-numeric: tabular-nums; }
+.hotspot-detail dl { display: grid; gap: 8px; margin: 12px 0 8px; }
+.hotspot-detail dl > div { display: flex; justify-content: space-between; gap: 10px; }
+.hotspot-detail dt { color: #8a968c; font-size: 8px; }
+.hotspot-detail dd { margin: 0; color: #526457; text-align: right; font-size: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hotspot-detail > small { display: block; padding-top: 8px; border-top: 1px solid #e8eee8; color: #8b968c; font-size: 8px; line-height: 1.5; }
