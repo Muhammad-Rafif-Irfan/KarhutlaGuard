@@ -291,7 +291,7 @@ function App() {
   React.useEffect(() => {
     const map = mapRef.current
     if (!map || !provinceBoundaries) return
-    const update = () => { const source = map.getSource('province-boundaries') as maplibregl.GeoJSONSource | undefined; if (source) source.setData(provinceBoundaries as unknown as GeoJSON.FeatureCollection) }
+    const update = () => { const source = map.getSource('province-boundaries') as maplibregl.GeoJSONSource | undefined; if (source) source.setData(provinceBoundaries as unknown as Parameters<maplibregl.GeoJSONSource['setData']>[0]) }
     if (map.isStyleLoaded()) update(); else map.once('load', update)
   }, [provinceBoundaries, tab])
     React.useEffect(() => {
@@ -310,7 +310,7 @@ function App() {
     if (!map || !firmsData) return
     const update = () => {
       const source = map.getSource('firms-detections') as maplibregl.GeoJSONSource | undefined
-      if (source) source.setData({ type: 'FeatureCollection', features: visibleFirmsFeatures } as unknown as GeoJSON.FeatureCollection)
+      if (source) source.setData({ type: 'FeatureCollection', features: visibleFirmsFeatures } as unknown as Parameters<maplibregl.GeoJSONSource['setData']>[0])
     }
     if (map.isStyleLoaded()) update(); else map.once('load', update)
   }, [firmsData, visibleFirmsFeatures, tab])
