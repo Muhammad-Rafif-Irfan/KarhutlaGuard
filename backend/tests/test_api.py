@@ -180,3 +180,41 @@ def test_spatial_readiness_marks_one_month_panel_as_pilot(monkeypatch, tmp_path)
     assert payload["grid_cells"] == 83694
     assert payload["months_available"] == ["2024-01"]
     assert payload["map_layer_available"] is False
+
+
+def test_spatial_grid_endpoint_returns_bbox_limited_geojson(monkeypatch, tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import box
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    grid = gpd.GeoDataFrame(
+        {
+            "grid_id": ["g5k_1_1", "g5k_1_2"],
+            "grid_col": [1, 1],
+            "grid_row": [1, 2],
+            "cell_size_m": [5000.0, 5000.0],
+            "cell_area_km2": [25.0, 25.0],
+            "land_fraction": [1.0, 0.8],
+            "centroid_lon": [101.0, 101.0],
+            "centroid_lat": [0.0, 1.0],
+        },
+        geometry=[box(100.9, -0.1, 101.1, 0.1), box(100.9, 0.9, 101.1, 1.1)],
+        crs="EPSG:4326",
+    )
+    grid.to_file(tmp_path / "indonesia_grid_5km.gpkg", layer="grid", driver="GPKG")
+
+    response = client.get("/api/spatial/grid", params={"bbox": "100.8,-0.2,101.2,0.2"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["type"] == "FeatureCollection"
+    assert payload["crs"] == "EPSG:4326"
+    assert payload["feature_count"] == 1
+    assert payload["features"][0]["properties"]["grid_id"] == "g5k_1_1"
+    assert payload["features"][0]["geometry"]["type"] == "Polygon"
+    assert payload["truncated"] is False
+
+
+def test_spatial_grid_endpoint_validates_bbox_and_limit():
+    assert client.get("/api/spatial/grid", params={"bbox": "101,0,100,1"}).status_code == 422
+    assert client.get("/api/spatial/grid", params={"bbox": "100,0,102,1", "limit": 6000}).status_code == 422
