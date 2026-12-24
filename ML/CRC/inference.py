@@ -60,7 +60,8 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=64, seed=42):
         readout = BayesianRidge().fit(np.asarray(fx), np.asarray(fy))
         models[h] = {"readout": readout, "lo": lo, "hi": hi, "columns": cols,
                      "units": units, "seed": seed, "horizon": h,
-                     "supported": False, "status": "pending", "evaluation_mode": "direct horizon mapping"}
+                     "supported": False, "status": "pending", "evaluation_mode": "rolling-origin chronological holdout",
+                     "train_end_date": pd.Timestamp(train_end_date)}
     return models
 
 
@@ -82,11 +83,85 @@ def predict_models(frame: pd.DataFrame, models):
     return pd.DataFrame(output)
 
 
+def evaluate_holdout(frame: pd.DataFrame, models):
+    """Rolling-origin evaluation whose target dates are strictly after the train cutoff.
+
+    At each validation origin, observed features through that origin are used.
+    This simulates issuing a fresh forecast each day, not a single fixed-origin
+    multi-step forecast. Metrics are pooled over grid/date pairs per horizon.
+    """
+    data = validate_daily_data(frame)
+    if not models:
+        raise ValueError("models must not be empty")
+    output = []
+    for h, model in sorted(models.items()):
+        cutoff = pd.Timestamp(model["train_end_date"])
+        cols = model["columns"]
+        for grid_id, group in data.groupby("grid_id", sort=False):
+            vals = _log1p_count_and_hydro(group[cols].to_numpy(float), cols)
+            scaled = _scale(vals, model["lo"], model["hi"])
+            emitted, _ = crc_stateful_features(
+                np.vstack([scaled, scaled[-1]]), model["units"], model["seed"], True
+            )
+            for t in range(1, len(group) - h):
+                target_i = t + h
+                target_date = pd.Timestamp(group.date.iloc[target_i])
+                if target_date <= cutoff:
+                    continue
+                pred_scaled = float(model["readout"].predict(emitted[t:t+1])[0])
+                log_pred = (
+                    (pred_scaled + 1) * (model["hi"][0] - model["lo"][0]) / 2
+                    + model["lo"][0]
+                )
+                prediction = max(0.0, float(np.expm1(log_pred)))
+                actual = float(group.hotspot_count.iloc[target_i])
+                persistence = float(group.hotspot_count.iloc[t])
+                output.append({
+                    "grid_id": str(grid_id),
+                    "origin_date": pd.Timestamp(group.date.iloc[t]),
+                    "target_date": target_date,
+                    "horizon": f"T+{h}",
+                    "actual_hotspot_count": actual,
+                    "crc_prediction": prediction,
+                    "persistence_prediction": persistence,
+                    "train_end_date": cutoff,
+                })
+    predictions = pd.DataFrame(output)
+    if predictions.empty:
+        raise ValueError("No chronological holdout samples available for evaluation")
+    rows = []
+    for horizon, group in predictions.groupby("horizon", sort=True):
+        error = group.crc_prediction.to_numpy(float) - group.actual_hotspot_count.to_numpy(float)
+        baseline_error = group.persistence_prediction.to_numpy(float) - group.actual_hotspot_count.to_numpy(float)
+        mae = float(np.mean(np.abs(error)))
+        baseline_mae = float(np.mean(np.abs(baseline_error)))
+        rows.append({
+            "horizon": horizon,
+            "n_grid_date_samples": int(len(group)),
+            "n_grid_cells": int(group.grid_id.nunique()),
+            "holdout_start": group.target_date.min(),
+            "holdout_end": group.target_date.max(),
+            "mae": mae,
+            "rmse": float(np.sqrt(np.mean(error ** 2))),
+            "persistence_mae": baseline_mae,
+            "persistence_rmse": float(np.sqrt(np.mean(baseline_error ** 2))),
+            "mae_improvement_vs_persistence_pct": (
+                float(100 * (baseline_mae - mae) / baseline_mae)
+                if baseline_mae > 0 else float("nan")
+            ),
+            "status": "holdout_evaluated_not_yet_operational",
+            "supported": False,
+        })
+    return predictions, pd.DataFrame(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", help="prepared CSV or Parquet")
     parser.add_argument("--model", default="crc_models.pkl")
     parser.add_argument("--predictions", default="crc_predictions.csv")
+    parser.add_argument("--holdout-predictions", default="crc_holdout_predictions.csv")
+    parser.add_argument("--evaluation", default="crc_holdout_metrics.csv")
     parser.add_argument("--train-fraction", type=float, default=.8)
     parser.add_argument("--units", type=int, default=64)
     parser.add_argument("--seed", type=int, default=42)
@@ -96,7 +171,13 @@ def main():
     models = fit_models(frame, args.train_fraction, args.units, args.seed)
     with open(args.model, "wb") as f: pickle.dump(models, f)
     predict_models(frame, models).to_csv(args.predictions, index=False)
-    print(f"fit {len(models)} direct models (all pending); wrote {args.model} and {args.predictions}")
+    holdout_predictions, metrics = evaluate_holdout(frame, models)
+    holdout_predictions.to_csv(args.holdout_predictions, index=False)
+    metrics.to_csv(args.evaluation, index=False)
+    print(
+        f"fit {len(models)} direct models (all pending); wrote {args.model}, "
+        f"{args.predictions}, {args.holdout_predictions}, and {args.evaluation}"
+    )
 
 if __name__ == "__main__":
     main()
