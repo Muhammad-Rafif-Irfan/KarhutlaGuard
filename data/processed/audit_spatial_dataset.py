@@ -63,6 +63,23 @@ def main() -> None:
         for c in DYNAMIC_FEATURES
     }
 
+    # Diagnose whether simultaneous ERA5-Land missingness is spatial or temporal.
+    dynamic_complete = np.isfinite(panel[list(DYNAMIC_FEATURES)].to_numpy(dtype=float)).all(axis=1)
+    grid_dynamic = panel.assign(_dynamic_complete=dynamic_complete).groupby("grid_id").agg(
+        dynamic_complete_days=("_dynamic_complete", "sum"),
+        land_fraction=("land_fraction", "first"),
+        centroid_lat=("centroid_lat", "first"),
+        centroid_lon=("centroid_lon", "first"),
+    )
+    fully_missing_grids = grid_dynamic.loc[grid_dynamic.dynamic_complete_days.eq(0)]
+    partially_missing_grids = grid_dynamic.loc[
+        grid_dynamic.dynamic_complete_days.gt(0)
+        & grid_dynamic.dynamic_complete_days.lt(panel.date.nunique())
+    ]
+    complete_grids = grid_dynamic.loc[
+        grid_dynamic.dynamic_complete_days.eq(panel.date.nunique())
+    ]
+
     days_by_grid = panel.groupby("grid_id").date.nunique()
     covered_days_by_grid = (
         panel.loc[covered].groupby("grid_id").date.nunique()
@@ -104,6 +121,21 @@ def main() -> None:
         },
         "missing_fraction_by_numeric_column": missing_rates,
         "dynamic_missing_fraction_on_covered_rows": dynamic_missing,
+        "era5_spatial_missingness": {
+            "grids_with_all_dynamic_features_missing_for_entire_month": int(len(fully_missing_grids)),
+            "grids_with_partial_dynamic_missingness": int(len(partially_missing_grids)),
+            "grids_with_all_days_dynamic_complete": int(len(complete_grids)),
+            "land_fraction_summary_by_group": {
+                "fully_missing": fully_missing_grids.land_fraction.describe(percentiles=[.1,.25,.5,.75,.9]).to_dict(),
+                "partially_missing": partially_missing_grids.land_fraction.describe(percentiles=[.1,.25,.5,.75,.9]).to_dict(),
+                "complete": complete_grids.land_fraction.describe(percentiles=[.1,.25,.5,.75,.9]).to_dict(),
+            },
+            "fully_missing_land_fraction_below_0_1": int((fully_missing_grids.land_fraction < .1).sum()),
+            "fully_missing_land_fraction_below_0_5": int((fully_missing_grids.land_fraction < .5).sum()),
+            "fully_missing_land_fraction_at_least_0_5": int((fully_missing_grids.land_fraction >= .5).sum()),
+            "sample_fully_missing_grid_ids": fully_missing_grids.index.astype(str).tolist()[:20],
+            "interpretation": "Compare groups before deciding whether missingness is spatial/ocean-related or temporal; this is diagnostic, not an imputation rule.",
+        },
         "static_candidate_columns": static_candidates,
         "grid_completeness": {
             "grids_with_all_calendar_days": int((days_by_grid >= panel.date.nunique()).sum()),
