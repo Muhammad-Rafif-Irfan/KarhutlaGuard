@@ -400,16 +400,91 @@ def spatial_readiness():
         "months_available": sorted(set(months)),
         "expected_months": expected_months,
         "static_features": static_features,
-        "map_layer_available": False,
+        "map_layer_available": grid_path.is_file(),
         "message": (
             "The complete planned 2024–2025 spatial panel is installed."
             if complete
             else "A partial spatial panel is installed; complete the 2024–2025 coverage before model validation."
         ),
         "limitations": [
-            "The spatial panel is not yet exposed as a map layer.",
+            "The grid geometry is available as a map layer; daily grid attributes are not yet exposed.",
             "A 5 km target grid does not imply 5 km native resolution for source datasets.",
             "FIRMS detections are thermal anomalies, not confirmed fires.",
             "Missing source coverage remains missing; it is not silently imputed as zero.",
         ],
+    }
+
+
+@app.get("/api/spatial/grid")
+def spatial_grid(
+    bbox: str,
+    limit: int = 1000,
+):
+    """Return target-grid polygons intersecting a WGS84 bbox as GeoJSON.
+
+    A bbox is mandatory to prevent accidentally serializing the national grid
+    (83k+ polygons) into one response. Geometry is read from the generated
+    GeoPackage; this endpoint does not imply daily panel attributes are served.
+    """
+    from fastapi import HTTPException
+
+    grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
+    if not grid_path.is_file():
+        raise HTTPException(status_code=503, detail="The spatial grid artifact is not installed.")
+
+    try:
+        bounds = tuple(float(value.strip()) for value in bbox.split(","))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="bbox must be min_lon,min_lat,max_lon,max_lat.")
+    if len(bounds) != 4:
+        raise HTTPException(status_code=422, detail="bbox must contain exactly four coordinates.")
+    min_lon, min_lat, max_lon, max_lat = bounds
+    if not (-180 <= min_lon < max_lon <= 180 and -90 <= min_lat < max_lat <= 90):
+        raise HTTPException(status_code=422, detail="bbox coordinates must be valid WGS84 bounds.")
+    if not 1 <= limit <= 5000:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 5000.")
+
+    try:
+        import geopandas as gpd
+
+        frame = gpd.read_file(grid_path, bbox=(min_lon, min_lat, max_lon, max_lat))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not read the spatial grid: {exc}")
+
+    if frame.empty:
+        return {
+            "type": "FeatureCollection",
+            "status": "available",
+            "crs": "EPSG:4326",
+            "bbox": list(bounds),
+            "feature_count": 0,
+            "truncated": False,
+            "features": [],
+        }
+
+    if frame.crs is None:
+        raise HTTPException(status_code=500, detail="The spatial grid has no CRS.")
+    if frame.crs.to_string() != "EPSG:4326":
+        frame = frame.to_crs("EPSG:4326")
+
+    expected = [
+        "grid_id", "grid_col", "grid_row", "cell_size_m",
+        "cell_area_km2", "land_fraction", "centroid_lon", "centroid_lat",
+    ]
+    properties = [column for column in expected if column in frame.columns]
+    frame = frame.sort_values("grid_id").head(limit)
+    geojson = json.loads(frame[properties + ["geometry"]].to_json(drop_id=True))
+    return {
+        "type": "FeatureCollection",
+        "status": "available",
+        "crs": "EPSG:4326",
+        "bbox": list(bounds),
+        "feature_count": len(geojson["features"]),
+        "truncated": len(geojson["features"]) == limit,
+        "limit": limit,
+        "features": geojson["features"],
+        "semantics": {
+            "cell_size_m": "5 km target-grid spacing; not native source resolution",
+            "land_fraction": "Fraction of target cell intersecting the Indonesia boundary",
+        },
     }
