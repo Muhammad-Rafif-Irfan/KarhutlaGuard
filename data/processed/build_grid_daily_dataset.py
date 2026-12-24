@@ -55,8 +55,11 @@ def build_daily_panel(
     era_day = era_day.loc[era_day.date == date]
     if era_day.grid_id.duplicated().any():
         raise ValueError(f"ERA5-Land has duplicate grid_id rows for {date}")
-    if set(era_day.grid_id) != ids:
-        raise ValueError(f"ERA5-Land grid coverage does not match target grid for {date}")
+    # ERA5-Land may legitimately be absent for some target cells or dates.
+    # Reject foreign IDs, but preserve uncovered cells as null after the left join.
+    extra_era_ids = set(era_day.grid_id) - ids
+    if extra_era_ids:
+        raise ValueError(f"ERA5-Land contains grid IDs outside target grid for {date}")
 
     panel = grid.copy()
     panel["grid_id"] = panel.grid_id.astype(str)
@@ -73,6 +76,10 @@ def build_daily_panel(
         raise ValueError(f"FIRMS has duplicate grid_id rows for {date}")
     if not set(day_firms.grid_id).issubset(ids):
         raise ValueError(f"FIRMS contains grid IDs outside target grid for {date}")
+    day_firms["hotspot_count"] = pd.to_numeric(day_firms.hotspot_count, errors="raise")
+    counts = day_firms.hotspot_count.to_numpy(dtype=float)
+    if not pd.notna(counts).all() or not (counts >= 0).all() or not (counts % 1 == 0).all():
+        raise ValueError("FIRMS hotspot_count must contain finite, nonnegative integer counts")
     panel = panel.merge(day_firms, on="grid_id", how="left", validate="one_to_one")
     panel = panel.rename(columns={"hotspot_count": "firms_hotspot_count"})
     is_covered = date in covered_dates
