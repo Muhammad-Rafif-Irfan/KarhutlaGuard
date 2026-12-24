@@ -100,7 +100,7 @@ jobs:
           python-version: "3.11"
       - name: Install tuning dependencies
         run: |
-          python -m pip install -r ML/CRC/requirements.txt
+          python -m pip install -r ML/CRC/requirements.txt matplotlib
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Run validation-only hyperparameter tuning
         run: |
