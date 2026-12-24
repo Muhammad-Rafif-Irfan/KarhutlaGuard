@@ -1,0 +1,141 @@
+name: Spatial data pipeline build
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_month:
+        description: "First month to process (YYYY-MM)"
+        required: true
+        default: "2024-01"
+        type: string
+      end_month:
+        description: "Last month to process (YYYY-MM)"
+        required: true
+        default: "2025-12"
+        type: string
+      include_worldcover:
+        description: "Build static ESA WorldCover features (can take substantial time)"
+        required: true
+        default: true
+        type: boolean
+      include_peat:
+        description: "Build peatland features"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-spatial-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout spatial data and pipeline
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: data/requirements-spatial.txt
+
+      - name: Install spatial dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt pytest
+
+      - name: Validate preprocessing code
+        run: python -m pytest data/processed/tests -q
+
+      - name: Build Indonesia 5 km target grid
+        run: |
+          python -m data.processed.build_spatial_grid \
+            --boundary data/geographic/indonesia_admin0.geojson \
+            --cell-size-m 5000 \
+            --out data/processed/indonesia_grid_5km.gpkg
+
+      - name: Aggregate historical FIRMS detections
+        run: |
+          python -m data.processed.build_firms_grid_dataset \
+            --start "${{ inputs.start_month }}-01" \
+            --end "$(python -c 'import calendar,sys; y,m=map(int,sys.argv[1].split("-")); print(f"{y:04d}-{m:02d}-{calendar.monthrange(y,m)[1]:02d}")' "${{ inputs.end_month }}")" \
+            --firms-dir data/raw/firms_history \
+            --boundary data/geographic/indonesia_admin0.geojson \
+            --out data/processed/firms_grid_5km.csv
+
+      - name: Map ERA5-Land native cells to target grid
+        run: |
+          python -m data.processed.build_era5land_grid_mapping \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --source data/raw/era5land_history/era5land_2024-01.nc \
+            --out data/processed/era5land_to_grid_5km.csv
+
+      - name: Extract ERA5-Land daily features
+        run: |
+          python -m data.processed.build_era5land_daily_features \
+            --mapping data/processed/era5land_to_grid_5km.csv \
+            --input-dir data/raw/era5land_history \
+            --out-dir data/processed/era5land_grid_daily \
+            --start-month "${{ inputs.start_month }}" \
+            --end-month "${{ inputs.end_month }}"
+
+      - name: Build harmonized peatland features
+        if: ${{ inputs.include_peat }}
+        run: |
+          python -m data.processed.build_peat_grid_features \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --simu data/geographic/ind_simu_v01/SpatialReference/IND_SimU_v01.shp \
+            --workbook data/raw/indonesia_peat_dataset_v01.xlsx \
+            --out data/processed/peat_grid_5km.parquet
+
+      - name: Build WorldCover class fractions
+        if: ${{ inputs.include_worldcover }}
+        run: |
+          python -m data.processed.build_worldcover_grid_features \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --tiles data/raw/worldcover_2021_v200_tiles \
+            --out data/processed/worldcover_grid_5km.parquet \
+            --sample-factor 10
+
+      - name: Assemble monthly grid-daily model panel
+        run: |
+          PEAT_ARGS=()
+          WORLDCOVER_ARGS=()
+          if [ "${{ inputs.include_peat }}" = "true" ]; then
+            PEAT_ARGS=(--peat data/processed/peat_grid_5km.parquet)
+          fi
+          if [ "${{ inputs.include_worldcover }}" = "true" ]; then
+            WORLDCOVER_ARGS=(--worldcover data/processed/worldcover_grid_5km.parquet)
+          fi
+          python -m data.processed.build_grid_daily_dataset \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --firms data/processed/firms_grid_5km.csv \
+            --era5-dir data/processed/era5land_grid_daily \
+            "${PEAT_ARGS[@]}" "${WORLDCOVER_ARGS[@]}" \
+            --out-dir data/processed/model_dataset \
+            --start-month "${{ inputs.start_month }}" \
+            --end-month "${{ inputs.end_month }}"
+
+      - name: Upload spatial dataset and provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-spatial-dataset-${{ github.run_number }}
+          path: |
+            data/processed/indonesia_grid_5km.gpkg
+            data/processed/firms_grid_5km.csv
+            data/processed/firms_grid_5km.meta.json
+            data/processed/era5land_to_grid_5km.csv
+            data/processed/era5land_to_grid_5km.meta.json
+            data/processed/era5land_grid_daily/
+            data/processed/peat_grid_5km.parquet
+            data/processed/peat_grid_5km.parquet.meta.json
+            data/processed/worldcover_grid_5km.parquet
+            data/processed/worldcover_grid_5km.parquet.meta.json
+            data/processed/model_dataset/
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
