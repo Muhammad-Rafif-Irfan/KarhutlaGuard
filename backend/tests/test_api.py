@@ -179,7 +179,7 @@ def test_spatial_readiness_marks_one_month_panel_as_pilot(monkeypatch, tmp_path)
     assert payload["available"] is False
     assert payload["grid_cells"] == 83694
     assert payload["months_available"] == ["2024-01"]
-    assert payload["map_layer_available"] is False
+    assert payload["map_layer_available"] is True
 
 
 def test_spatial_grid_endpoint_returns_bbox_limited_geojson(monkeypatch, tmp_path):
