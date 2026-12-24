@@ -1,0 +1,259 @@
+{
+  "retrieved_at_utc": "2026-12-23T11:44:27.146390+00:00",
+  "source": "Open-Meteo Historical Weather API",
+  "parameters": {
+    "start_date": "2023-01-01",
+    "end_date": "2023-01-05",
+    "daily": "temperature_2m_mean,precipitation_sum",
+    "timezone": "UTC"
+  },
+  "coverage_note": "Six sample points only; not complete Indonesia coverage.",
+  "records": [
+    {
+      "requested_latitude": -2,
+      "requested_longitude": 118,
+      "response": {
+        "latitude": -2.003515,
+        "longitude": 118.01751,
+        "generationtime_ms": 18.175601959228516,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 0.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            28.9,
+            27.6,
+            27.0,
+            27.9,
+            28.0
+          ],
+          "precipitation_sum": [
+            0.6,
+            2.0,
+            10.5,
+            8.3,
+            4.5
+          ]
+        }
+      }
+    },
+    {
+      "requested_latitude": -1,
+      "requested_longitude": 104,
+      "response": {
+        "latitude": -1.0193322,
+        "longitude": 104.0315,
+        "generationtime_ms": 46.06175422668457,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 9.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            26.8,
+            26.8,
+            26.1,
+            25.8,
+            26.4
+          ],
+          "precipitation_sum": [
+            2.1,
+            9.2,
+            15.8,
+            16.0,
+            1.7
+          ]
+        }
+      }
+    },
+    {
+      "requested_latitude": -3,
+      "requested_longitude": 113,
+      "response": {
+        "latitude": -2.9876976,
+        "longitude": 112.97101,
+        "generationtime_ms": 213.45531940460205,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 4.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            27.6,
+            27.3,
+            26.9,
+            27.2,
+            27.1
+          ],
+          "precipitation_sum": [
+            0.0,
+            1.0,
+            1.0,
+            0.3,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "requested_latitude": -4,
+      "requested_longitude": 122,
+      "response": {
+        "latitude": -3.9718807,
+        "longitude": 122.02769,
+        "generationtime_ms": 41.066884994506836,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 231.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            26.3,
+            26.5,
+            25.8,
+            25.7,
+            25.9
+          ],
+          "precipitation_sum": [
+            0.1,
+            0.1,
+            0.9,
+            0.0,
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "requested_latitude": -8,
+      "requested_longitude": 115,
+      "response": {
+        "latitude": -7.9789104,
+        "longitude": 114.97865,
+        "generationtime_ms": 0.1024007797241211,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 0.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            27.2,
+            27.2,
+            28.2,
+            27.9,
+            27.6
+          ],
+          "precipitation_sum": [
+            3.0,
+            12.3,
+            0.3,
+            0.1,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "requested_latitude": 0,
+      "requested_longitude": 132,
+      "response": {
+        "latitude": 0.035149384,
+        "longitude": 131.986,
+        "generationtime_ms": 55.652737617492676,
+        "utc_offset_seconds": 0,
+        "timezone": "GMT",
+        "timezone_abbreviation": "GMT",
+        "elevation": 0.0,
+        "daily_units": {
+          "time": "iso8601",
+          "temperature_2m_mean": "\u00b0C",
+          "precipitation_sum": "mm"
+        },
+        "daily": {
+          "time": [
+            "2023-01-01",
+            "2023-01-02",
+            "2023-01-03",
+            "2023-01-04",
+            "2023-01-05"
+          ],
+          "temperature_2m_mean": [
+            28.4,
+            28.6,
+            29.1,
+            28.3,
+            28.9
+          ],
+          "precipitation_sum": [
+            0.1,
+            0.2,
+            0.5,
+            5.3,
+            0.8
+          ]
+        }
+      }
+    }
+  ]
+}

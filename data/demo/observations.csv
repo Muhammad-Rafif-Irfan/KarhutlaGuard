@@ -1,0 +1,6 @@
+id,region,latitude,longitude,day,synthetic_activity_index
+demo-01,Central Kalimantan,-1.5,113.9,1,0.28
+demo-02,South Sumatra,-3.1,104.2,2,0.51
+demo-03,West Kalimantan,-0.2,110.1,3,0.36
+demo-04,Riau,0.5,101.4,4,0.63
+demo-05,East Kalimantan,0.4,116.3,5,0.42

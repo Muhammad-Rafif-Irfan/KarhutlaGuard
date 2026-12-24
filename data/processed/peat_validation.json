@@ -1,0 +1,46 @@
+{
+  "polygon_feature_count": 26883,
+  "shape_type": 5,
+  "bounds": [
+    95.000000028,
+    -11.08333331,
+    141.083335942,
+    6.083334318000003
+  ],
+  "workbook_sheets": [
+    "SimU_PeatType_Map",
+    "PeatType_Def",
+    "PeatType_EstProf",
+    "Meta_SimU_PeatType_Map",
+    "Meta_PeatType_Def",
+    "Meta_PeatType_EstProf",
+    "DataSet_Descriptor"
+  ],
+  "files": [
+    {
+      "path": "raw/ind_simu_v01.zip",
+      "bytes": 2225026,
+      "sha256": "07b0ca1fd30f864dda143b3af48997c2220b17693f7c12de090ffc9c53c31014"
+    },
+    {
+      "path": "raw/indonesia_peat_dataset_v01.xlsx",
+      "bytes": 1518011,
+      "sha256": "311bb2dfb4a5ee180fea0ce7813ac0517e8fcf10be5b550ab6da06f4329fbaa1"
+    },
+    {
+      "path": "geographic/ind_simu_v01/SpatialReference/IND_SimU_v01.shp",
+      "bytes": 3656188,
+      "sha256": "c19e4866ad0f6e2c0b8316ad6b9da50517fbb744aaa0b6932ef4f5eabe0f0d69"
+    },
+    {
+      "path": "geographic/ind_simu_v01/SpatialReference/IND_SimU_v01.dbf",
+      "bytes": 2661579,
+      "sha256": "8280cd7755aafc322dee6be319f28f2bd7ebb77e835590b0e4d7fbb2cf72fd38"
+    },
+    {
+      "path": "geographic/ind_simu_v01/SpatialReference/IND_SimU_v01.prj",
+      "bytes": 145,
+      "sha256": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
+    }
+  ]
+}

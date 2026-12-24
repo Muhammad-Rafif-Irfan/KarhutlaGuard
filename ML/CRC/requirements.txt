@@ -1,0 +1,5 @@
+numpy
+pandas
+scikit-learn
+# Optional: install pyarrow to read Parquet inputs; CSV needs no extra dependency.
+# pyarrow

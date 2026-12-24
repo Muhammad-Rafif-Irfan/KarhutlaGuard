@@ -1,0 +1,34 @@
+{
+  "generated_at_utc": "2026-12-24T02:38:16.533188+00:00",
+  "output_csv": "/home/mri/Documents/KarhutlaGuard/data/processed/daily_national_2024_2025.csv",
+  "grid_id": "ALL",
+  "date_range": [
+    "2024-01-01",
+    "2025-12-31"
+  ],
+  "n_days": 731,
+  "firms_source": "VIIRS_NOAA20_SP",
+  "firms_confidence_filter": "none (all l, n, h retained)",
+  "firms_deduplication": "none",
+  "firms_chunks_used": 147,
+  "firms_total_detections": 281321,
+  "era5_files_used": 24,
+  "missing_days_per_column": {
+    "hotspot_count": 0,
+    "t2m_c": 0,
+    "precipitation_mm": 0,
+    "soil_water_l1": 0
+  },
+  "complete_rows": 731,
+  "units": {
+    "hotspot_count": "raw satellite detections per day (Indonesia bbox 95,-12,142,7)",
+    "t2m_c": "degC (mean of 00:00 and 12:00 UTC over bbox)",
+    "precipitation_mm": "mm (mean of 00:00 and 12:00 UTC cumulative tp * 1000 over bbox)",
+    "soil_water_l1": "m3/m3 (mean of 00:00 and 12:00 UTC over bbox)"
+  },
+  "caveats": [
+    "FIRMS hotspot detections are satellite thermal anomalies, not confirmed fires.",
+    "Uncovered dates remain NaN and are never filled with zero.",
+    "ERA5-Land values are bbox spatial means, not polygon-clipped to Indonesia ADM0."
+  ]
+}
