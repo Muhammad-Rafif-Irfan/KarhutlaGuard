@@ -108,8 +108,9 @@ jobs:
             --data data/processed/daily_national_2024_2025.csv \
             --out tuning_results \
             --seed 42 \
-            --epochs 60 \
-            --patience 8
+            --seeds 3 \
+            --epochs 80 \
+            --patience 10
       - name: Upload tuning results
         uses: actions/upload-artifact@v4
         with:
