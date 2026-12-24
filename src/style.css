@@ -101,3 +101,9 @@
 .firms-pagination button:disabled{opacity:.4;cursor:not-allowed}
 .firms-pagination>div>span{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:640px){.firms-pagination{align-items:flex-start;flex-direction:column}.firms-pagination>div{width:100%;justify-content:space-between}}
+
+
+.firms-records .table-wrap tbody tr{cursor:pointer}
+.firms-records .table-wrap tbody tr:focus-visible{outline:2px solid #56865c;outline-offset:-2px}
+.firms-records .table-wrap tbody tr.firms-row-selected{background:#edf5eb}
+.firms-records .table-wrap tbody tr.firms-row-selected td:first-child{box-shadow:inset 3px 0 #56865c}
