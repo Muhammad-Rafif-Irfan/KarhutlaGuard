@@ -87,3 +87,37 @@ grid of roughly 0.1 degrees (about 9–11 km across Indonesia). When its values
 are joined to this 5 km target grid, retain the source-cell indices,
 coordinates, mapping method, and distance. Do not describe the meteorological
 field as natively observed at 5 km.
+
+## ERA5-Land daily feature extraction
+
+After the native-cell lookup has been generated, create daily per-grid features
+from the monthly NetCDF files:
+
+```bash
+python -m pip install -r data/requirements-spatial.txt
+python -m data.processed.build_era5land_daily_features \
+  --mapping data/processed/era5land_to_grid_5km.csv \
+  --input-dir data/raw/era5land_history \
+  --out-dir data/processed/era5land_grid_daily \
+  --start-month 2024-01 --end-month 2025-12
+python -m pytest data/processed/tests/test_era5land_daily_features.py -q
+```
+
+The script writes one Zstandard-compressed Parquet file and one metadata JSON
+sidecar per month. Each row is a `grid_id` and UTC date. Temperature and top
+soil-water content are retained as separate 00:00 and 12:00 UTC snapshots;
+they are not labelled as full-day means. Temperature is converted from K to
+degrees Celsius, precipitation from metres to millimetres, and soil-water
+content remains in m3 m-3.
+
+**Precipitation date convention:** ECMWF documents that ERA5-Land accumulated
+fields at 00:00 UTC represent the 24 hours ending at that timestamp. Therefore
+the value at `D+1 00:00 UTC` is assigned to date `D`. The 12:00 UTC
+accumulation is not averaged with the 00:00 value. The final date of a month
+uses the next month's 00:00 record. If the following month is unavailable,
+that date's precipitation remains missing; the script does not impute zero.
+
+The daily feature builder validates source units and preserves missing values.
+It requires the adjacent monthly file for the last day's precipitation. With
+the currently acquired archive ending at December 2025, precipitation for
+2025-12-31 remains missing until the January 2026 file is acquired.
