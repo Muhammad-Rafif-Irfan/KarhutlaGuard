@@ -149,3 +149,77 @@ def data_sources():
             caveats=item.get("gaps_and_caveats"),
         ))
     return DataSourcesResponse(sources=records)
+
+
+FIRMS_FILES = {
+    "NOAA-20": Path(__file__).resolve().parents[2] / "data" / "raw" / "firms_viirs_noaa20_nrt_recent.csv",
+    "NOAA-21": Path(__file__).resolve().parents[2] / "data" / "raw" / "firms_viirs_noaa21_nrt_recent.csv",
+}
+
+
+@app.get("/api/observations/firms")
+def firms_observations(
+    start_date: str | None = None,
+    end_date: str | None = None,
+    satellite: Literal["ALL", "NOAA-20", "NOAA-21"] = "ALL",
+):
+    """Return the bounded, acquired FIRMS sample as GeoJSON; detections are not confirmed fires."""
+    from datetime import date
+
+    try:
+        start = date.fromisoformat(start_date) if start_date else None
+        end = date.fromisoformat(end_date) if end_date else None
+    except ValueError:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Dates must use YYYY-MM-DD format.")
+    if start and end and start > end:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="start_date must not be after end_date.")
+
+    selected = FIRMS_FILES.items() if satellite == "ALL" else [(satellite, FIRMS_FILES[satellite])]
+    features = []
+    source_counts = {}
+    available_dates = set()
+    for sensor, path in selected:
+        count = 0
+        if path.exists():
+            with path.open(newline="", encoding="utf-8") as handle:
+                for row in csv.DictReader(handle):
+                    acquired_date = date.fromisoformat(row["acq_date"])
+                    available_dates.add(acquired_date.isoformat())
+                    if start and acquired_date < start:
+                        continue
+                    if end and acquired_date > end:
+                        continue
+                    longitude, latitude = float(row["longitude"]), float(row["latitude"])
+                    properties = {
+                        "acq_date": row["acq_date"],
+                        "acq_time": row["acq_time"],
+                        "satellite": sensor,
+                        "confidence": row.get("confidence"),
+                        "frp": float(row["frp"]) if row.get("frp") else None,
+                        "daynight": row.get("daynight"),
+                        "source_product": row.get("version"),
+                        "record_type": "satellite_hotspot_detection",
+                    }
+                    features.append({
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
+                        "properties": properties,
+                    })
+                    count += 1
+        source_counts[sensor] = count
+
+    return {
+        "type": "FeatureCollection",
+        "status": "acquired_limited_sample",
+        "record_type": "satellite_hotspot_detection",
+        "is_confirmed_fire": False,
+        "source": "NASA FIRMS VIIRS NRT",
+        "sensors": source_counts,
+        "available_dates": sorted(available_dates),
+        "filters": {"start_date": start_date, "end_date": end_date, "satellite": satellite},
+        "feature_count": len(features),
+        "coverage_note": "Only dates present in the acquired five-day CSV samples are represented. This is not live or complete national coverage.",
+        "features": features,
+    }
