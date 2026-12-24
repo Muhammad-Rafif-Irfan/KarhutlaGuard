@@ -183,6 +183,7 @@ jobs:
         with:
           name: spatial-phase-3
           path: |
+            data/processed/indonesia_grid_5km.gpkg
             data/processed/peat_grid_5km.parquet
             data/processed/peat_grid_5km.parquet.meta.json
             data/processed/worldcover_grid_5km.parquet
