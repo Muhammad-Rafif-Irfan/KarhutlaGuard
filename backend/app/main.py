@@ -1,12 +1,22 @@
 from pathlib import Path
+import os
 import csv
 import json
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Literal
 
 app = FastAPI(title="KarhutlaGuard Demo API", version="0.1.0")
+cors_origins = [origin.strip() for origin in os.getenv("KARHUTLAGUARD_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 FIXTURE = Path(__file__).resolve().parents[2] / "data" / "demo" / "observations.csv"
 MANIFEST = Path(__file__).resolve().parents[2] / "data" / "manifest.json"
 
