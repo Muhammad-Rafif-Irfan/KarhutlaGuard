@@ -46,7 +46,7 @@ function App() {
     if (!started || tab !== 'About' || sourcesLoaded) return
     let active = true
     setSourcesLoading(true)
-    const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\\/$/, '')
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
     fetch(`${apiBase}/api/data/sources`)
       .then(response => {
         if (!response.ok) throw new Error(`API returned HTTP ${response.status}`)
