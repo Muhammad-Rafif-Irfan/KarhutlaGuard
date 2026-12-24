@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from ML.CRC.benchmark_capacity_comparison import load_data,scale_fold,inverse_target
+from ML.CRC.benchmark_common import load_data, scale_fold, inverse_target
 from ML.CRC.best_benchmark_runner import predict_fold
 MODELS=("CRC Sparse","RNN","LSTM"); HORIZONS=(1,3,7)
 def run(a):
