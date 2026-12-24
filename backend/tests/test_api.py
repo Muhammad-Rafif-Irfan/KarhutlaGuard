@@ -40,3 +40,18 @@ def test_scenario_is_unavailable_without_explicit_toy_demo_mode():
     assert toy["type"] == "simulated"
     assert "hypothetical" in toy["disclaimer"].lower()
 
+
+
+def test_data_sources_expose_manifest_provenance_and_limitations():
+    payload = client.get("/api/data/sources").json()
+    assert payload["status"] == "catalog_available"
+    assert payload["provenance_file"] == "data/manifest.json"
+    names = {item["name"]: item for item in payload["sources"]}
+    assert names
+    noaa20 = next(item for name, item in names.items() if "NOAA-20" in name)
+    assert noaa20["status"] == "acquired_limited_sample"
+    assert noaa20["record_count"] == 660
+    snpp = next(item for name, item in names.items() if "SNPP" in name)
+    assert snpp["status"] == "discontinued_source_empty_sample"
+    assert "not evidence of zero fire activity" in snpp["caveats"]
+    assert all(item.get("caveats") is not None for item in payload["sources"])
