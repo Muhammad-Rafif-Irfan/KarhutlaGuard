@@ -49,7 +49,7 @@ Konfigurasi dipilih terpisah untuk T+1, T+3, dan T+7:
 - CRC Sparse: unit 192 untuk T+1/T+3; unit 256 untuk T+7. Density 0.03 dan leak rate 0.3; spectral radius, input scale, dan Ridge alpha mengikuti hasil tuning per horizon.
 - RNN dan LSTM: 64 unit, dengan lookback, optimizer, learning rate, weight decay, dropout, jumlah layer, dan batch size mengikuti konfigurasi terbaik per horizon.
 
-`benchmark_capacity_comparison.py` mengevaluasi error pada chronological rolling holdout dan melaporkan trainable/fixed/total parameter count untuk konfigurasi terbaik tersebut. Ini merupakan perbandingan kapasitas konfigurasi terpilih, bukan lagi sweep 12 ukuran unit.
+`benchmark_capacity_comparison.py` mengevaluasi error per ukuran unit pada chronological rolling holdout dan melaporkan trainable/fixed/total parameter count. Diagram total parameter memakai warna berbeda untuk setiap model. Capacity benchmark tetap melakukan sweep 12 ukuran unit (32, 50, 64, 80, 100, 128, 150, 200, 256, 300, 350, 400). Hyperparameter terbaik per model/horizon dikunci; hanya jumlah unit yang divariasikan. Model yang disertakan hanya CRC Sparse, RNN, dan LSTM.
 
 `benchmark_timeline.py` menghasilkan prediksi harian pada holdout untuk T+1, T+3, dan T+7. Kedua benchmark memakai 3 seeds, expanding chronological folds (train 365 hari, validation 60 hari, test 60 hari, step 60 hari), dan early stopping berbasis validation. Hyperparameter tidak dituning ulang pada test fold. Output disimpan sebagai artifact `crc-tuned-capacity-benchmark` dan `crc-forecast-timeline-benchmark`.
 
