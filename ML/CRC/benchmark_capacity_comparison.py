@@ -1,6 +1,6 @@
 """Leakage-aware daily benchmark for KarhutlaGuard.
 
-Models: CRC Sparse, CRC Dense, Elman RNN, GRU, LSTM, Ridge-AR,
+Models: CRC Sparse, Elman RNN, GRU, LSTM, Ridge-AR,
 Persistence, and 7-day seasonal-naive baseline.
 
 Uses expanding-window rolling evaluation over the full available daily series.
@@ -30,7 +30,7 @@ TRAIN_DAYS = 365
 VALID_DAYS = 60
 TEST_DAYS = 60
 SEEDS = (0, 1, 2)
-CAPACITY_MODELS = ("CRC Sparse", "CRC Dense", "RNN", "GRU", "LSTM")
+CAPACITY_MODELS = ("CRC Sparse", "RNN", "GRU", "LSTM")
 BASELINE_MODELS = ("Ridge-AR", "Persistence", "Seasonal Naive-7")
 
 
@@ -200,7 +200,7 @@ def run(args):
         # Cache each causal reservoir once per fold. Its states are reused for
         # T+1/T+3/T+7; recomputing eigendecompositions for every horizon is wasteful.
         reservoir_cache = {}
-        for model_name, sparse in (("CRC Sparse", True), ("CRC Dense", False)):
+        for model_name, sparse in (("CRC Sparse", True),):
             for units in UNITS:
                 for seed in range(args.seeds):
                     reservoir_cache[(model_name, units, seed)] = crc_stateful_features(
@@ -255,7 +255,7 @@ def run(args):
 
             # CRC reservoir state is causal: feature at origin t only depends
             # on observations up to t. Readout is fit only on training targets.
-            for model_name, sparse in (("CRC Sparse", True), ("CRC Dense", False)):
+            for model_name, sparse in (("CRC Sparse", True),):
                 for units in UNITS:
                     for seed in range(args.seeds):
                         features, fixed = reservoir_cache[(model_name, units, seed)]
@@ -295,6 +295,29 @@ def run(args):
     winners = (summary.sort_values(["horizon", "mean_rmse_log1p"])
                .groupby("horizon", as_index=False).first())
     winners.to_csv(out / "best_model_per_horizon.csv", index=False)
+
+    parameter_summary = (summary[summary["model"].isin(CAPACITY_MODELS)]
+                         .groupby(["model", "units"], as_index=False)
+                         ["total_params"].mean())
+    fig, ax = plt.subplots(figsize=(13, 6))
+    x = np.arange(len(UNITS))
+    names = [name for name in CAPACITY_MODELS
+             if name in set(parameter_summary["model"])]
+    width = 0.8 / max(1, len(names))
+    for i, name in enumerate(names):
+        group = parameter_summary[parameter_summary.model == name].set_index("units").reindex(UNITS)
+        ax.bar(x + (i - (len(names) - 1) / 2) * width,
+               group.total_params.to_numpy(), width=width, label=name)
+    ax.set_xticks(x, [str(v) for v in UNITS])
+    ax.set_xlabel("Units / State Size")
+    ax.set_ylabel("Total Parameters (trainable + fixed)")
+    ax.set_title("Total Parameter Comparison by Unit Size")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out / "total_parameters_by_units.png", dpi=160)
+    plt.close(fig)
+    parameter_summary.to_csv(out / "total_parameters_by_units.csv", index=False)
 
     for horizon in HORIZONS:
         subset = summary[summary.horizon == horizon]
