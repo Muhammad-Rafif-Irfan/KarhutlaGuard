@@ -35,3 +35,13 @@ Mengganti peta skematis statis dengan peta interaktif MapLibre sambil menjaga pe
 ## Next steps
 
 Integrasikan layer hanya setelah sumber valid tersedia; tambahkan filter tanggal/wilayah berbasis kolom nyata, legend dan provenance per layer, serta uji fallback offline dan interaksi peta tambahan.
+
+ 
+## Spatial readiness integration — 2026-12-25
+
+- Added backend `GET /api/spatial/readiness` to report whether the generated 5 km grid and daily panel are installed in the API runtime.
+- Added a Forest Fire Map readiness panel that reads this endpoint and reports grid cells, month coverage, grid/panel presence, peatland and WorldCover feature flags, and whether a map layer is actually connected.
+- The UI explicitly distinguishes preprocessing artifacts from deployed map layers; it does not draw synthetic grid cells or imply that CI artifacts are already mounted.
+- Backend tests cover the missing-artifact state and a one-month pilot state. CI for commit `ef3170e` completed successfully across backend, frontend, CRC, and spatial preprocessing jobs.
+- Frontend integration commits `6266bff` and `4cce4f0` are pushed. CI run `51680884462` was queued at the time of this update.
+- Next: make the artifact install/mount path explicit in deployment, then add a real vector/grid endpoint and MapLibre fill layer only after the generated GeoPackage and panel schema are validated.
