@@ -43,3 +43,15 @@
 
 .map-filter-row .frp-filter { width: 88px; min-width: 72px; border: 1px solid #dfe6df; background: #fff; color: #425347; border-radius: 4px; padding: 7px 8px; font: inherit; }
 @media(max-width:760px){.map-filter-row .frp-filter{width:82px}}
+
+
+.province-summary { margin-top: 16px; }
+.province-summary-meta { margin: 0 0 14px; color: #829087; font-size: 9px; }
+.province-bars { display: grid; gap: 9px; }
+.province-bar-row { display: grid; grid-template-columns: minmax(105px, 155px) minmax(70px, 1fr) 34px; align-items: center; gap: 12px; }
+.province-bar-row > span { color: #68796c; font-size: 9px; }
+.province-bar-row > div { height: 7px; overflow: hidden; border-radius: 8px; background: #edf1ed; }
+.province-bar-row > div > i { display: block; height: 100%; border-radius: inherit; background: #779b82; }
+.province-bar-row > b { color: #465a4a; font-size: 9px; text-align: right; font-variant-numeric: tabular-nums; }
+.province-summary > .catalog-footnote { display: block; margin-top: 14px; line-height: 1.6; }
+@media(max-width:620px){.province-bar-row{grid-template-columns: minmax(90px,115px) minmax(55px,1fr) 28px;gap:8px}}
