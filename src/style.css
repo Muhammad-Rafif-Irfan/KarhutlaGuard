@@ -38,3 +38,5 @@
 .hotspot-detail dt { color: #8a968c; font-size: 8px; }
 .hotspot-detail dd { margin: 0; color: #526457; text-align: right; font-size: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hotspot-detail > small { display: block; padding-top: 8px; border-top: 1px solid #e8eee8; color: #8b968c; font-size: 8px; line-height: 1.5; }
+
+.hotspot-detail-head > div { display: flex; align-items: center; gap: 9px; }
