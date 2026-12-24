@@ -98,7 +98,6 @@ function App() {
   const [spatialRetry, setSpatialRetry] = React.useState(0)
   const [spatialGridStatus, setSpatialGridStatus] = React.useState('Zoom in to load 5 km grid cells.')
   const [spatialGridCount, setSpatialGridCount] = React.useState(0)
-  const [spatialGridTruncated, setSpatialGridTruncated] = React.useState(false)
   const [selectedSpatialCell, setSelectedSpatialCell] = React.useState<SpatialGridProperties | null>(null)
   const [forecastReadiness, setForecastReadiness] = React.useState<ForecastReadiness | null>(null)
   const [forecastLoading, setForecastLoading] = React.useState(false)
@@ -303,7 +302,9 @@ function App() {
       })
       map.on('mouseenter', 'spatial-grid-fill', () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', 'spatial-grid-fill', () => { map.getCanvas().style.cursor = '' })
+      let spatialGridRequest = 0
       const loadSpatialGrid = async () => {
+        const requestId = ++spatialGridRequest
         if (map.getZoom() < 4) {
           const source = map.getSource('spatial-grid') as maplibregl.GeoJSONSource | undefined
           source?.setData({ type: 'FeatureCollection', features: [] })
@@ -319,13 +320,13 @@ function App() {
           const response = await fetch(`${apiBase}/api/spatial/grid?bbox=${encodeURIComponent(bbox)}&limit=1800`)
           if (!response.ok) throw new Error(`Spatial grid API returned ${response.status}`)
           const payload = await response.json()
+          if (requestId !== spatialGridRequest) return
           const source = map.getSource('spatial-grid') as maplibregl.GeoJSONSource | undefined
           if (source) source.setData(payload)
           setSpatialGridCount(payload.feature_count || 0)
-          setSpatialGridTruncated(Boolean(payload.truncated))
           setSpatialGridStatus(payload.truncated ? 'Showing the first 1,800 cells in this view. Zoom in further for a more detailed view.' : `${payload.feature_count || 0} grid cells in the current view.`)
         } catch (error) {
-          setSpatialGridStatus(error instanceof Error ? error.message : 'Unable to load spatial grid.')
+          if (requestId === spatialGridRequest) setSpatialGridStatus(error instanceof Error ? error.message : 'Unable to load spatial grid.')
         }
       }
       map.on('moveend', loadSpatialGrid)
