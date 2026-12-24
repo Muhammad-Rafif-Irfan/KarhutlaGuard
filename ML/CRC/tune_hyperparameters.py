@@ -1,7 +1,7 @@
-"""Validation-only hyperparameter screening for national daily Karhutla series.
+"""Expanded validation-only hyperparameter search for daily Karhutla forecasting.
 
-No test period is used here. Selects one configuration per model and horizon
-using mean rolling validation RMSE on log1p hotspot counts.
+Searches model-specific architecture, temporal context, optimization, regularization,
+reservoir dynamics, and readout priors. The chronological test period is never used.
 """
 from __future__ import annotations
 
@@ -22,14 +22,19 @@ from ML.CRC.benchmark_capacity_comparison import (
 )
 
 HORIZONS = (1, 3, 7)
+FOLD_STARTS = (365, 425, 485)
 
 
-def recurrent_fit(kind, xtr, ytr, xval, yval, cfg, seed, epochs=60, patience=8):
+def recurrent_fit(kind, xtr, ytr, xval, yval, cfg, seed, epochs, patience):
     torch.manual_seed(seed)
     np.random.seed(seed)
     torch.set_num_threads(1)
-    model = RecurrentRegressor(kind, xtr.shape[-1], cfg["units"])
-    optimizer = torch.optim.Adam(
+    model = RecurrentRegressor(
+        kind, xtr.shape[-1], cfg["units"],
+        num_layers=cfg["layers"], dropout=cfg["dropout"]
+    )
+    optimizer_cls = torch.optim.AdamW if cfg["optimizer"] == "AdamW" else torch.optim.Adam
+    optimizer = optimizer_cls(
         model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
     )
     loss_fn = nn.MSELoss()
@@ -37,14 +42,20 @@ def recurrent_fit(kind, xtr, ytr, xval, yval, cfg, seed, epochs=60, patience=8):
     yt = torch.tensor(ytr, dtype=torch.float32)
     xv = torch.tensor(xval, dtype=torch.float32)
     yv = torch.tensor(yval, dtype=torch.float32)
+    batch_size = min(cfg["batch_size"], len(xt))
+    rng = np.random.default_rng(seed)
     best_state, best_loss, stale = None, float("inf"), 0
+
     for _ in range(epochs):
         model.train()
-        optimizer.zero_grad()
-        loss = loss_fn(model(xt), yt)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+        order = rng.permutation(len(xt))
+        for start in range(0, len(order), batch_size):
+            idx = torch.as_tensor(order[start:start + batch_size], dtype=torch.long)
+            optimizer.zero_grad()
+            loss = loss_fn(model(xt[idx]), yt[idx])
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), cfg["grad_clip"])
+            optimizer.step()
         model.eval()
         with torch.no_grad():
             val_loss = float(loss_fn(model(xv), yv).item())
@@ -62,29 +73,60 @@ def recurrent_fit(kind, xtr, ytr, xval, yval, cfg, seed, epochs=60, patience=8):
     return model
 
 
-def configs_for(model):
+def candidate_configs(model):
     if model == "CRC Sparse":
+        base = [
+            (32,.05,.5,.25), (32,.10,.9,.5), (64,.05,.9,.25),
+            (64,.10,.5,.5), (64,.10,.9,1.0), (64,.20,.5,1.0),
+            (64,.30,1.1,.5), (128,.05,.9,.25), (128,.10,.9,.5),
+            (128,.20,.7,.5), (128,.10,1.2,1.0), (256,.05,.9,.25),
+        ]
+        priors = [
+            (1e-6,1e-6,1e-6,1e-6),
+            (1e-4,1e-6,1e-4,1e-6),
+            (1e-3,1e-3,1e-3,1e-3),
+        ]
         return [
-            {"units": u, "density": d, "spectral_radius": r, "input_scale": s}
-            for u, d, r, s in [
-                (32, .10, .5, .5), (64, .10, .9, .5),
-                (64, .20, .5, 1.0), (128, .05, .9, .25),
-                (128, .10, 1.1, .5), (64, .05, 1.1, 1.0),
-            ]
+            {"units":u,"density":d,"spectral_radius":sr,"input_scale":ins,
+             "alpha_1":a1,"alpha_2":a2,"lambda_1":l1,"lambda_2":l2}
+            for i,(u,d,sr,ins) in enumerate(base)
+            for a1,a2,l1,l2 in [priors[i % len(priors)]]
         ]
-    return [
-        {"units": u, "lr": lr, "weight_decay": wd, "lookback": lb}
-        for u, lr, wd, lb in [
-            (16, .001, 1e-4, 7), (32, .001, 1e-4, 14),
-            (64, .001, 1e-4, 14), (32, .003, 1e-4, 28),
-            (64, .003, 1e-4, 7), (16, .003, 1e-5, 14),
+
+    if model in ("RNN", "GRU", "LSTM"):
+        raw = [
+            (16,7,.001,1e-5,0.0,1,"Adam",32),
+            (32,7,.001,1e-4,0.0,1,"Adam",32),
+            (32,14,.001,1e-4,0.1,1,"Adam",32),
+            (64,14,.001,1e-4,0.0,1,"Adam",32),
+            (64,28,.001,1e-4,0.1,1,"Adam",32),
+            (128,14,.0005,1e-4,0.1,1,"AdamW",32),
+            (32,28,.003,1e-4,0.0,1,"Adam",16),
+            (64,7,.003,1e-5,0.1,1,"AdamW",16),
+            (128,28,.001,1e-3,0.2,1,"AdamW",32),
+            (32,14,.001,1e-4,0.2,2,"Adam",32),
+            (64,14,.0005,1e-4,0.2,2,"AdamW",32),
+            (64,28,.003,1e-4,0.1,2,"Adam",16),
         ]
-    ]
+        return [
+            {"units":u,"lookback":lb,"lr":lr,"weight_decay":wd,
+             "dropout":drop,"layers":layers,"optimizer":opt,
+             "batch_size":bs,"grad_clip":1.0}
+            for u,lb,lr,wd,drop,layers,opt,bs in raw
+        ]
+
+    if model == "Ridge-AR":
+        return [
+            {"alpha":a,"lookback":lb}
+            for lb in (7,14,28)
+            for a in (.001,.01,.1,1.0,10.0,100.0)
+        ]
+    raise ValueError(model)
 
 
 def evaluate_trial(model_name, cfg, horizon, folds, values, seed, epochs, patience):
     fold_scores = []
-    for fold_id, train_end, val_end in folds:
+    for _, train_end, val_end in folds:
         scaled, lo, hi = scale_fold(values, train_end)
         lookback = cfg.get("lookback", 14)
         train_targets = np.arange(lookback - 1 + horizon, train_end)
@@ -98,72 +140,79 @@ def evaluate_trial(model_name, cfg, horizon, folds, values, seed, epochs, patien
                 density=cfg["density"], spectral_radius=cfg["spectral_radius"],
                 input_scale=cfg["input_scale"],
             )
-            readout = BayesianRidge().fit(features[train_origins], ytr)
+            readout = BayesianRidge(
+                alpha_1=cfg["alpha_1"], alpha_2=cfg["alpha_2"],
+                lambda_1=cfg["lambda_1"], lambda_2=cfg["lambda_2"],
+            ).fit(features[train_origins], ytr)
             pred = readout.predict(features[val_origins])
         elif model_name == "Ridge-AR":
             reg = Ridge(alpha=cfg["alpha"]).fit(xtr.reshape(len(xtr), -1), ytr)
             pred = reg.predict(xval.reshape(len(xval), -1))
         else:
-            net = recurrent_fit(model_name, xtr, ytr, xval, yval, cfg,
-                                seed, epochs, patience)
+            net = recurrent_fit(model_name, xtr, ytr, xval, yval,
+                                cfg, seed, epochs, patience)
             with torch.no_grad():
                 pred = net(torch.tensor(xval, dtype=torch.float32)).numpy()
 
-        # Score in scaled/log1p space to avoid extreme counts dominating tuning.
         fold_scores.append(float(np.sqrt(np.mean((pred - yval) ** 2))))
-    return float(np.mean(fold_scores)), float(np.std(fold_scores, ddof=1)) if len(fold_scores) > 1 else 0.0
+    return float(np.mean(fold_scores)), float(np.std(fold_scores, ddof=1))
 
 
 def run(args):
     values, dates, features = load_data(Path(args.data))
     folds = []
-    for i, train_end in enumerate((365, 425, 485)):
+    for i, train_end in enumerate(FOLD_STARTS):
         val_end = train_end + 60
         if val_end <= len(values):
             folds.append((i + 1, train_end, val_end))
-    if len(folds) < 3:
-        raise ValueError("Tuning requires at least three 60-day chronological validation folds.")
+    if len(folds) != len(FOLD_STARTS):
+        raise ValueError("Expanded tuning requires all three chronological 60-day validation folds.")
     print(f"DATA {dates.iloc[0].date()}..{dates.iloc[-1].date()} rows={len(values)} features={features}")
     print("Validation folds:", [(a, str(dates.iloc[b].date()), str(dates.iloc[c-1].date()))
-                                for a, b, c in folds])
+                                for a,b,c in folds])
+    print(f"Seeds: {args.seeds}; epochs: {args.epochs}; patience: {args.patience}")
 
-    models = ("CRC Sparse", "RNN", "GRU", "LSTM", "Ridge-AR")
     rows = []
+    models = ("CRC Sparse", "RNN", "GRU", "LSTM", "Ridge-AR")
     for model_name in models:
-        configs = ([{"alpha": a} for a in (.01, .1, 1.0, 10.0, 100.0)]
-                   if model_name == "Ridge-AR" else configs_for(model_name))
+        configs = candidate_configs(model_name)
         for horizon in HORIZONS:
             for trial, cfg in enumerate(configs, 1):
-                score, spread = evaluate_trial(
-                    model_name, cfg, horizon, folds, values,
-                    args.seed, args.epochs, args.patience
-                )
+                seed_scores = []
+                for seed in range(args.seeds):
+                    score, spread = evaluate_trial(
+                        model_name, cfg, horizon, folds, values,
+                        args.seed + seed, args.epochs, args.patience
+                    )
+                    seed_scores.append(score)
                 rows.append({
-                    "model": model_name, "horizon": horizon, "trial": trial,
-                    "validation_rmse_log1p": score, "fold_std": spread,
-                    "config": json.dumps(cfg, sort_keys=True),
+                    "model":model_name,"horizon":horizon,"trial":trial,
+                    "validation_rmse_log1p":float(np.mean(seed_scores)),
+                    "seed_std":float(np.std(seed_scores,ddof=1)) if len(seed_scores)>1 else 0.0,
+                    "config":json.dumps(cfg,sort_keys=True),
                 })
-                print(f"{model_name} T+{horizon} trial {trial}/{len(configs)} "
-                      f"RMSE={score:.6f} cfg={cfg}", flush=True)
+                print(f"{model_name} T+{horizon} {trial}/{len(configs)} "
+                      f"mean_val_RMSE={np.mean(seed_scores):.6f} cfg={cfg}",flush=True)
 
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True,exist_ok=True)
     raw = pd.DataFrame(rows).sort_values(
-        ["model", "horizon", "validation_rmse_log1p"]
+        ["model","horizon","validation_rmse_log1p"]
     )
-    raw.to_csv(out / "tuning_trials.csv", index=False)
-    best = raw.groupby(["model", "horizon"], as_index=False).first()
-    best.to_csv(out / "best_hyperparameters.csv", index=False)
+    raw.to_csv(out/"tuning_trials.csv",index=False)
+    best = raw.groupby(["model","horizon"],as_index=False).first()
+    best.to_csv(out/"best_hyperparameters.csv",index=False)
     print("\nBEST VALIDATION CONFIGURATIONS")
-    print(best[["model", "horizon", "validation_rmse_log1p", "config"]].to_string(index=False))
-    print(f"Saved tuning results to {out}")
+    print(best[["model","horizon","validation_rmse_log1p","seed_std","config"]].to_string(index=False))
+    print(f"Saved {len(raw)} trial summaries to {out}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", default="data/processed/daily_national_2024_2025.csv")
-    parser.add_argument("--out", default="tuning_results")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--epochs", type=int, default=60)
-    parser.add_argument("--patience", type=int, default=8)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data",default="data/processed/daily_national_2024_2025.csv")
+    parser.add_argument("--out",default="tuning_results")
+    parser.add_argument("--seed",type=int,default=42)
+    parser.add_argument("--seeds",type=int,default=2)
+    parser.add_argument("--epochs",type=int,default=80)
+    parser.add_argument("--patience",type=int,default=10)
     run(parser.parse_args())
