@@ -198,3 +198,35 @@ feature, and the default 100 m decimation is an area-composition approximation
 rather than an exact 10 m pixel overlay. The class-area columns are scaled
 using valid sample coverage and clipped target-cell area; they are labelled
 approximate. Do not interpret them as exact surveyed areas.
+
+## Unified grid-daily model feature panel
+
+After building the grid, FIRMS aggregation, ERA5-Land daily features, and the
+static peatland and WorldCover features, assemble the model-ready panel:
+
+```bash
+python -m data.processed.build_grid_daily_dataset \
+  --grid data/processed/indonesia_grid_5km.gpkg \
+  --firms data/processed/firms_grid_5km_2024_2025.csv \
+  --era5-dir data/processed/era5land_grid_daily \
+  --peat data/processed/peat_grid_5km.parquet \
+  --worldcover data/processed/worldcover_grid_5km.parquet \
+  --out-dir data/processed/model_dataset \
+  --start-month 2024-01 --end-month 2025-12
+python -m pytest data/processed/tests/test_grid_daily_dataset.py -q
+```
+
+The assembler writes one Zstandard Parquet file per month plus a manifest.
+It streams one grid-day at a time into the monthly Parquet writer rather than
+materializing the full two-year national panel in memory. It validates unique
+grid and grid/date keys and requires ERA5-Land to cover the complete target
+grid for each date. Static layers are left-joined by `grid_id`.
+
+FIRMS coverage is read from the aggregation sidecar. Missing grid/date pairs
+become zero only on explicitly covered dates; all FIRMS counts remain null on
+uncovered dates. The target `firms_hotspot_count` is a VIIRS thermal-anomaly
+count, not a confirmed-fire label. ERA5-Land and static-layer missing values
+are never zero-filled. Peatland and WorldCover inputs are optional at runtime
+if their source outputs have not yet been generated; their inclusion is
+recorded in the manifest.
+
