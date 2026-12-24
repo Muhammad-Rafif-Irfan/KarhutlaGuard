@@ -55,3 +55,16 @@ def test_data_sources_expose_manifest_provenance_and_limitations():
     assert snpp["status"] == "discontinued_source_empty_sample"
     assert "not evidence of zero fire activity" in snpp["caveats"]
     assert all(item.get("caveats") is not None for item in payload["sources"])
+
+
+
+def test_local_frontend_origin_can_read_api():
+    response = client.options(
+        "/api/data/sources",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
