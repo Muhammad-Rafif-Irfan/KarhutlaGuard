@@ -44,8 +44,9 @@ jobs:
 
       - name: Audit panel and CRC adapter eligibility
         run: |
-          PANEL_DIR="$(find artifacts/spatial -type f -name 'karhutlaguard_grid_daily_*.parquet' -printf '%h\\n' | head -n 1)"
-          test -n "$PANEL_DIR"
+          PANEL_FILE="$(find artifacts/spatial -type f -name 'karhutlaguard_grid_daily_*.parquet' -print -quit)"
+          test -n "$PANEL_FILE"
+          PANEL_DIR="$(dirname "$PANEL_FILE")"
           PEAT_META="$(find artifacts/spatial -type f -name 'peat_grid_5km.parquet.meta.json' -print -quit)"
           python -m data.processed.audit_spatial_dataset \
             --panel-dir "$PANEL_DIR" \
