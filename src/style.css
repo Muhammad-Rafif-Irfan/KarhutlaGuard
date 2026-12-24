@@ -86,3 +86,9 @@
 .province-detection-focus{border:1px solid #dfe8de;background:#fff;color:#55765b;border-radius:3px;padding:5px 7px;font-size:8px;cursor:pointer}
 .province-detection-focus:hover{background:#edf4ec}
 .province-empty{padding:10px 0;color:#89958b;font-size:8px}
+
+
+.firms-table-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.firms-records tbody tr:has(.province-detection-focus){transition:background .15s ease}
+.firms-records tbody tr:hover{background:#f7faf6}
+.firms-records .province-detection-focus{white-space:nowrap}
