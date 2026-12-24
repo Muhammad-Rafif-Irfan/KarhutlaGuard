@@ -57,7 +57,6 @@ def make_samples(scaled,target_indices,horizon,lookback):
     y=scaled[np.asarray(target_indices,dtype=int),0]
     return x,y,origins
 
-from ML.CRC.benchmark_capacity_comparison import load_data,scale_fold,inverse_target
 from ML.CRC.best_benchmark_runner import predict_fold
 MODELS=("CRC Sparse","RNN","LSTM"); HORIZONS=(1,3,7)
 def run(a):
