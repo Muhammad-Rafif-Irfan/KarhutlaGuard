@@ -154,3 +154,47 @@ overlap coverage, and the aggregation method.
 
 The source peat layer is a harmonized model input. Its attributes should not be
 described as field measurements at 5 km resolution.
+
+## ESA WorldCover class fractions on the 5 km grid
+
+The acquired source contains 93 ESA WorldCover 2021 v200 Map GeoTIFF tiles.
+Tiles are EPSG:4326, 36,000 x 36,000 pixels, nominal 10 m. They were selected
+by tile footprint against the Indonesia bounding box; they are not themselves
+clipped to the national boundary. The builder clips sampling to the geometry
+of each target grid cell, which is already clipped to the Indonesia ADM0
+boundary.
+
+Build class-composition features:
+
+```bash
+python -m pip install -r data/requirements-spatial.txt
+python -m data.processed.build_worldcover_grid_features \
+  --grid data/processed/indonesia_grid_5km.gpkg \
+  --tiles data/raw/worldcover_2021_v200_tiles \
+  --out data/processed/worldcover_grid_5km.parquet \
+  --sample-factor 10
+python -m pytest data/processed/tests/test_worldcover_grid_features.py -q
+```
+
+The default sampling factor of 10 uses nearest-neighbour decimation of each
+source window, approximately one sample per 100 m at the source latitude.
+Set `--sample-factor 1` for a full-resolution 10 m scan (substantially more
+I/O and CPU). The builder calculates cosine(latitude)-weighted class
+proportions for the valid sampled pixels inside each clipped grid cell.
+It outputs one row per grid cell, class fractions, approximate class areas,
+sample/valid pixel counts, and a valid-coverage fraction. Class fractions are
+conditional on valid samples and sum to one when valid samples exist. NoData
+and class 0 are excluded, not treated as a land-cover class. Cells with no
+valid samples retain missing class fractions.
+
+Class code fields use the WorldCover Map legend: 10 tree cover, 20 shrubland,
+30 grassland, 40 cropland, 50 built-up, 60 bare/sparse vegetation, 70
+snow/ice, 80 permanent water, 90 herbaceous wetland, 95 mangroves, and 100
+moss/lichen. The output and sidecar record source year, tile count, sampling
+factor, approximate sampling interval, and coverage diagnostics.
+
+This is a 2021 static land-cover covariate. It is not a yearly changing
+feature, and the default 100 m decimation is an area-composition approximation
+rather than an exact 10 m pixel overlay. The class-area columns are scaled
+using valid sample coverage and clipped target-cell area; they are labelled
+approximate. Do not interpret them as exact surveyed areas.
