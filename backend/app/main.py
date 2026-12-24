@@ -223,3 +223,25 @@ def firms_observations(
         "coverage_note": "Only dates present in the acquired five-day CSV samples are represented. This is not live or complete national coverage.",
         "features": features,
     }
+
+
+@app.get("/api/forecast/readiness")
+def forecast_readiness():
+    """Expose forecast publication readiness; never trigger inference from the API."""
+    return {
+        "status": "pending",
+        "forecast_available": False,
+        "generation_mode": "scheduled_snapshot_only",
+        "latest_snapshot": None,
+        "spatial_validation_complete": False,
+        "horizons": [
+            {"horizon": horizon, "status": "pending", "supported": False, "snapshot_available": False}
+            for horizon in ("T+1", "T+3", "T+7")
+        ],
+        "blockers": [
+            "No scheduled forecast snapshot has been published.",
+            "The current benchmark dataset is a national aggregate, not 5 km spatial validation.",
+            "The complete grid-daily training panel has not yet been validated end to end.",
+        ],
+        "message": "Forecasts remain unavailable until a versioned snapshot passes chronological spatial holdout review.",
+    }
