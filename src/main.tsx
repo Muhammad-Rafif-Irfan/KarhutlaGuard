@@ -261,7 +261,7 @@ function App() {
     if (!map || !map.getLayer('province-boundary-fill')) return
     const update = () => {
       if (!map.getLayer('province-boundary-fill')) return
-      map.setPaintProperty('province-boundary-fill', 'fill-opacity', ['case', ['==', ['get', 'shapeName'], selectedProvince], 0.28, 0.035])
+      map.setPaintProperty('province-boundary-fill', 'fill-opacity', ['case', ['==', ['coalesce', ['get', 'shapeName'], ['get', 'shapeName_1'], ['get', 'name']], selectedProvince], 0.28, 0.035])
       map.setPaintProperty('province-boundary-fill', 'fill-color', ['case', ['==', ['get', 'shapeName'], selectedProvince], '#d58a4c', '#779b82'])
       map.setPaintProperty('province-boundary-lines', 'line-width', ['case', ['==', ['get', 'shapeName'], selectedProvince], 2.2, 0.8])
     }
