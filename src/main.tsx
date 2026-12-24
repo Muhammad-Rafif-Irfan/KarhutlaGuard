@@ -131,6 +131,11 @@ function App() {
     a.geometry.coordinates[1] === b.geometry.coordinates[1]
   React.useEffect(() => { setFirmsTablePage(0) }, [selectedProvince, firmsStartDate, firmsEndDate, firmsSatellite, firmsConfidence, firmsMinFrp])
   React.useEffect(() => { if (firmsTablePage !== safeFirmsTablePage) setFirmsTablePage(safeFirmsTablePage) }, [firmsTablePage, safeFirmsTablePage])
+  React.useEffect(() => {
+    if (!selectedHotspot) return
+    const selectedIndex = firmsTableFeatures.findIndex(feature => isSameFirm(selectedHotspot, feature))
+    if (selectedIndex >= 0) setFirmsTablePage(Math.floor(selectedIndex / firmsTablePageSize))
+  }, [selectedHotspot, firmsTableFeatures])
   const provinceCounts = React.useMemo(() => {
     if (!provinceBoundaries) return [] as { name: string; count: number }[]
     const counts = provinceBoundaries.features.map(feature => {
