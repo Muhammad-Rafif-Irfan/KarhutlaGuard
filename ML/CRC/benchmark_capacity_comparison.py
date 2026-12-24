@@ -35,14 +35,20 @@ BASELINE_MODELS = ("Ridge-AR", "Persistence", "Seasonal Naive-7")
 
 
 class RecurrentRegressor(nn.Module):
-    def __init__(self, kind: str, input_size: int, hidden: int):
+    def __init__(self, kind: str, input_size: int, hidden: int,
+                 num_layers: int = 1, dropout: float = 0.0):
         super().__init__()
+        recurrent_dropout = dropout if num_layers > 1 else 0.0
         if kind == "RNN":
-            self.recurrent = nn.RNN(input_size, hidden, nonlinearity="tanh", batch_first=True)
+            self.recurrent = nn.RNN(input_size, hidden, nonlinearity="tanh",
+                                    num_layers=num_layers, dropout=recurrent_dropout,
+                                    batch_first=True)
         elif kind == "GRU":
-            self.recurrent = nn.GRU(input_size, hidden, batch_first=True)
+            self.recurrent = nn.GRU(input_size, hidden, num_layers=num_layers,
+                                    dropout=recurrent_dropout, batch_first=True)
         elif kind == "LSTM":
-            self.recurrent = nn.LSTM(input_size, hidden, batch_first=True)
+            self.recurrent = nn.LSTM(input_size, hidden, num_layers=num_layers,
+                                     dropout=recurrent_dropout, batch_first=True)
         else:
             raise ValueError(f"Unknown recurrent model: {kind}")
         self.head = nn.Linear(hidden, 1)
