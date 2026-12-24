@@ -188,6 +188,10 @@ def run(args):
         fold_id += 1
         val_end = train_end + args.valid_days
         test_end = min(val_end + args.test_days, n)
+        # Extend the final test block by a short remainder so the last dates
+        # are not discarded merely because fewer than one full step remains.
+        if 0 < n - test_end < args.step_days:
+            test_end = n
         print(f"\nFOLD {fold_id}: train {dates.iloc[0].date()}..{dates.iloc[train_end-1].date()} | "
               f"validation {dates.iloc[train_end].date()}..{dates.iloc[val_end-1].date()} | "
               f"test {dates.iloc[val_end].date()}..{dates.iloc[test_end-1].date()}")
