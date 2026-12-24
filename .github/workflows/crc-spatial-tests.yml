@@ -21,6 +21,9 @@ on:
   pull_request:
     paths:
       - "ML/CRC/**"
+      - "data/processed/**"
+      - "data/requirements-spatial.txt"
+      - "data/geographic/**"
       - "backend/**"
       - "data/manifest.json"
       - "README.md"
