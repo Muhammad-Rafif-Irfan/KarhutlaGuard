@@ -81,6 +81,13 @@ function App() {
   const [forecastLoading, setForecastLoading] = React.useState(false)
   const [forecastError, setForecastError] = React.useState('')
   const [forecastRetry, setForecastRetry] = React.useState(0)
+  const visibleFirmsFeatures = React.useMemo(() => (firmsData?.features || []).filter(feature => {
+    const confidence = (feature.properties.confidence || '').toUpperCase()
+    const confidenceMatch = firmsConfidence === 'ALL' || (firmsConfidence === 'UNKNOWN' ? !confidence : confidence === firmsConfidence)
+    const minFrp = Number(firmsMinFrp) || 0
+    const frpMatch = minFrp <= 0 || (feature.properties.frp != null && feature.properties.frp >= minFrp)
+    return confidenceMatch && frpMatch
+  }), [firmsData, firmsConfidence, firmsMinFrp])
   const provinceCounts = React.useMemo(() => {
     if (!provinceBoundaries) return [] as { name: string; count: number }[]
     const counts = provinceBoundaries.features.map(feature => {
@@ -90,14 +97,7 @@ function App() {
     })
     return counts.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
   }, [provinceBoundaries, visibleFirmsFeatures])
-    const visibleFirmsFeatures = React.useMemo(() => (firmsData?.features || []).filter(feature => {
-    const confidence = (feature.properties.confidence || '').toUpperCase()
-    const confidenceMatch = firmsConfidence === 'ALL' || (firmsConfidence === 'UNKNOWN' ? !confidence : confidence === firmsConfidence)
-    const minFrp = Number(firmsMinFrp) || 0
-    const frpMatch = minFrp <= 0 || (feature.properties.frp != null && feature.properties.frp >= minFrp)
-    return confidenceMatch && frpMatch
-  }), [firmsData, firmsConfidence, firmsMinFrp])
-  React.useEffect(() => {
+    React.useEffect(() => {
     let active = true
     fetch('https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IDN/ADM1/geoBoundaries-IDN-ADM1_simplified.geojson')
       .then(response => { if (!response.ok) throw new Error(`Boundary source returned HTTP ${response.status}`); return response.json() as Promise<ProvinceBoundaries> })
