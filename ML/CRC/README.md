@@ -9,3 +9,34 @@ python -m ML.CRC.inference prepared.csv --model crc_models.pkl --predictions crc
 ```
 
 This fits independent BayesianRidge readouts for T+1, T+3, and T+7, with shared CRC algorithm/seed settings. `hotspot_count` and precipitation/rainfall/runoff columns receive `log1p` before min-max bounds are fitted on chronological training rows only; temperature, soil-moisture, land-cover fractions, and peat indicators remain untransformed. It emits exactly one direct forecast per grid/horizon from that grid's latest available origin. Forecasts are not recursive. All horizon records remain `supported=false,status=pending`: this code has not had a chronological held-out evaluation on actual KarhutlaGuard data. Do not interpret output as validated or operational.
+
+## Preparing the spatial grid-daily panel
+
+After the preprocessing pipeline has created monthly files in
+`data/processed/model_dataset/`, prepare a CRC-compatible dataset:
+
+```bash
+python -m pip install -r ML/CRC/requirements.txt
+python -m ML.CRC.prepare_spatial_dataset \
+  --panel-dir data/processed/model_dataset \
+  --out data/processed/crc_daily_dataset.parquet \
+  --min-segment-days 30
+```
+
+For a geographically bounded experiment, pass `--bbox WEST SOUTH EAST NORTH`
+using the chosen study-area boundary's longitude/latitude bounds. The adapter
+selects target grid cells by centroid. Without a bounding box, all national
+grid cells are selected, which can require substantial memory.
+
+The adapter renames `firms_hotspot_count` to the CRC input target
+`hotspot_count`, excludes dates not covered by FIRMS, and retains only
+consecutive segments with complete ERA5-Land inputs. It does not impute
+missing observations. Static columns with incomplete spatial coverage are
+excluded as whole features rather than assigning zero to unobserved peatland
+or land-cover values. The report sidecar lists retained cells, dates, and
+features. FIRMS detections remain thermal anomalies, not confirmed fire labels.
+
+This step prepares data only. It does not establish forecast skill; the
+chronological holdout evaluation must be completed before any horizon is
+marked supported or operational.
+
