@@ -42,7 +42,7 @@ function App() {
   const [sourcesError, setSourcesError] = React.useState('')
   const [sourcesLoaded, setSourcesLoaded] = React.useState(false)
   React.useEffect(() => {
-    if (!started || tab !== 'About' || sourcesLoaded || sourcesLoading) return
+    if (!started || tab !== 'About' || sourcesLoaded) return
     let active = true
     setSourcesLoading(true)
     const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\\/$/, '')
@@ -63,7 +63,7 @@ function App() {
       })
       .finally(() => { if (active) setSourcesLoading(false) })
     return () => { active = false }
-  }, [started, tab, sourcesLoaded, sourcesLoading])
+  }, [started, tab, sourcesLoaded])
   const [menu, setMenu] = React.useState(false)
   const mapNode = React.useRef<HTMLDivElement>(null)
   const mapRef = React.useRef<maplibregl.Map | null>(null)
