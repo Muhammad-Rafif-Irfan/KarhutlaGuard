@@ -33,6 +33,7 @@ def nearest_source_cells(
     target_lat: np.ndarray,
     source_lon: np.ndarray,
     source_lat: np.ndarray,
+    source_valid_mask: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return flattened source indices and great-circle distances in km."""
     target_lon = np.asarray(target_lon, dtype=float).ravel()
@@ -46,8 +47,13 @@ def nearest_source_cells(
     if not np.isfinite(target_lon).all() or not np.isfinite(target_lat).all():
         raise ValueError("Target coordinates contain non-finite values")
     valid = np.isfinite(source_lon) & np.isfinite(source_lat)
+    if source_valid_mask is not None:
+        mask = np.asarray(source_valid_mask, dtype=bool).ravel()
+        if mask.size != source_lon.size:
+            raise ValueError("Source valid-data mask must match the flattened source grid")
+        valid &= mask
     if not valid.any():
-        raise ValueError("Source coordinates contain no finite cells")
+        raise ValueError("Source grid contains no cells with finite coordinates and valid data")
     valid_indices = np.flatnonzero(valid)
     tree = cKDTree(_unit_sphere(source_lon[valid], source_lat[valid]))
     chord, local_idx = tree.query(_unit_sphere(target_lon, target_lat), k=1)
@@ -69,6 +75,7 @@ def build_mapping(
     grid_path: Path,
     source_path: Path,
     variables: tuple[str, ...] = DEFAULT_VARIABLES,
+    mask_time_index: int = 0,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     grid = gpd.read_file(grid_path)
     if grid.empty or "grid_id" not in grid.columns:
@@ -103,8 +110,29 @@ def build_mapping(
             source_shape = source_lat_2d.shape
         if source_lat_2d.ndim != 2 or source_lon_2d.shape != source_lat_2d.shape:
             raise ValueError("Expected a rectilinear 1-D or curvilinear 2-D latitude/longitude grid")
+        # Build a common land-data mask at one representative timestamp. ERA5-Land
+        # coordinates also cover ocean cells; those cells must not be selected as
+        # nearest neighbours merely because their coordinates are finite.
+        source_valid_mask = np.ones(source_shape, dtype=bool)
+        mask_variables = []
+        for name in variables:
+            da = ds[name]
+            indexers = {dim: mask_time_index for dim in da.dims if dim not in source_dims}
+            if any(index < 0 or index >= da.sizes[dim] for dim, index in indexers.items()):
+                raise ValueError(f"mask_time_index {mask_time_index} is out of range for {name}")
+            sample = da.isel(indexers) if indexers else da
+            if set(sample.dims) != set(source_dims):
+                raise ValueError(
+                    f"Variable {name} does not resolve to source grid dimensions {source_dims}: {sample.dims}"
+                )
+            sample_values = np.asarray(sample.transpose(*source_dims).values)
+            if sample_values.shape != source_shape:
+                raise ValueError(f"Variable {name} does not match source coordinate shape")
+            source_valid_mask &= np.isfinite(sample_values)
+            mask_variables.append(name)
         flat_idx, distance_km = nearest_source_cells(
-            target_lon, target_lat, source_lon_2d, source_lat_2d
+            target_lon, target_lat, source_lon_2d, source_lat_2d,
+            source_valid_mask=source_valid_mask,
         )
         source_rows, source_cols = np.unravel_index(flat_idx, source_shape)
         result = pd.DataFrame({
@@ -126,7 +154,14 @@ def build_mapping(
             "source_coordinate_dimensions": list(source_dims),
             "source_coordinate_shape": list(source_shape),
             "source_variables_verified": list(variables),
-            "mapping_method": "nearest native grid-cell centre using spherical 3-D KD-tree",
+            "mapping_method": "nearest native grid-cell centre with common valid-data mask using spherical 3-D KD-tree",
+            "valid_data_mask": {
+                "policy": "source cell must have finite values for every requested variable at the representative time index",
+                "time_index": int(mask_time_index),
+                "variables": mask_variables,
+                "valid_source_cell_count": int(source_valid_mask.sum()),
+                "total_source_cell_count": int(source_valid_mask.size),
+            },
             "distance_metric": "great-circle distance (Earth mean radius 6371.0088 km)",
             "target_grid_crs": str(grid.crs),
             "source_resolution_note": "Mapping is an index lookup; no downscaling or interpolation is performed.",
@@ -144,9 +179,13 @@ def main() -> None:
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1] / "raw/era5land_history/era5land_2024-01.nc")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "era5land_to_grid_5km.csv")
     parser.add_argument("--variables", nargs="+", default=list(DEFAULT_VARIABLES))
+    parser.add_argument("--mask-time-index", type=int, default=0,
+                        help="Time index used to derive the common valid-data mask (default: 0)")
     args = parser.parse_args()
 
-    mapping, metadata = build_mapping(args.grid, args.source, tuple(args.variables))
+    mapping, metadata = build_mapping(
+        args.grid, args.source, tuple(args.variables), args.mask_time_index
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mapping.to_csv(args.out, index=False)
     metadata["output_csv"] = args.out.name
