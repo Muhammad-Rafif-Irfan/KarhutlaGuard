@@ -5,10 +5,10 @@ Input: prepared daily CSV or Parquet with `grid_id,date,hotspot_count` and optio
 Run from repository root:
 
 ```bash
-python -m ML.CRC.inference prepared.csv --model crc_models.pkl --predictions crc_predictions.csv
+python -m ML.CRC.inference prepared.csv \\\n  --model crc_models.pkl \\\n  --predictions crc_predictions.csv \\\n  --holdout-predictions crc_holdout_predictions.csv \\\n  --evaluation crc_holdout_metrics.csv
 ```
 
-This fits independent BayesianRidge readouts for T+1, T+3, and T+7, with shared CRC algorithm/seed settings. `hotspot_count` and precipitation/rainfall/runoff columns receive `log1p` before min-max bounds are fitted on chronological training rows only; temperature, soil-moisture, land-cover fractions, and peat indicators remain untransformed. It emits exactly one direct forecast per grid/horizon from that grid's latest available origin. Forecasts are not recursive. All horizon records remain `supported=false,status=pending`: this code has not had a chronological held-out evaluation on actual KarhutlaGuard data. Do not interpret output as validated or operational.
+This fits independent BayesianRidge readouts for T+1, T+3, and T+7, with shared CRC algorithm/seed settings. `hotspot_count` and precipitation/rainfall/runoff columns receive `log1p` before min-max bounds are fitted on chronological training rows only; temperature, soil-moisture, land-cover fractions, and peat indicators remain untransformed. It emits exactly one direct forecast per grid/horizon from that grid's latest available origin. Forecasts are not recursive. All horizon records remain `supported=false,status=pending`. The CLI now also performs rolling-origin chronological holdout evaluation: only samples whose target dates are strictly after the global training cutoff are scored. It reports MAE/RMSE for CRC and a persistence baseline (the origin-day hotspot count), plus per-horizon sample and date coverage. This is a daily rolling-origin evaluation, not a single fixed-origin 7-day forecast. The evaluation output is still marked `supported=false`; passing code tests or evaluating synthetic data does not establish skill on the real KarhutlaGuard dataset. Do not interpret forecasts as operational.
 
 ## Preparing the spatial grid-daily panel
 
