@@ -39,6 +39,8 @@ jobs:
             backend
             data/manifest.json
             data/demo/observations.csv
+            data/raw/firms_viirs_noaa20_nrt_recent.csv
+            data/raw/firms_viirs_noaa21_nrt_recent.csv
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
