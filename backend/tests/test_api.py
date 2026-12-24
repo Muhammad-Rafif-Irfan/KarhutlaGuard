@@ -102,3 +102,17 @@ def test_firms_geojson_rejects_invalid_date_range():
         params={"start_date": "2026-12-23", "end_date": "2026-12-19"},
     )
     assert response.status_code == 422
+
+
+def test_forecast_readiness_is_explicitly_unavailable_until_spatial_snapshot_review():
+    response = client.get("/api/forecast/readiness")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "pending"
+    assert payload["forecast_available"] is False
+    assert payload["generation_mode"] == "scheduled_snapshot_only"
+    assert payload["latest_snapshot"] is None
+    assert payload["spatial_validation_complete"] is False
+    assert [item["horizon"] for item in payload["horizons"]] == ["T+1", "T+3", "T+7"]
+    assert all(item["supported"] is False and item["snapshot_available"] is False for item in payload["horizons"])
+    assert any("national aggregate" in blocker for blocker in payload["blockers"])
