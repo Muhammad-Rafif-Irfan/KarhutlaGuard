@@ -40,3 +40,11 @@ This step prepares data only. It does not establish forecast skill; the
 chronological holdout evaluation must be completed before any horizon is
 marked supported or operational.
 
+### Benchmark kapasitas dan timeline
+
+Workflow `crc-spatial-tests.yml` menjalankan dua benchmark yang berbeda:
+
+- `benchmark_capacity_comparison.py`: CRC Sparse, RNN, GRU, dan LSTM dibandingkan pada 12 ukuran unit. CRC Dense tidak disertakan. Selain metrik error, hasil menyertakan grafik batang `total_parameters_by_units.png` dan tabel `total_parameters_by_units.csv` yang menghitung parameter trainable + fixed.
+- `benchmark_timeline.py`: membandingkan kurva prediksi harian dengan hotspot aktual secara kronologis untuk T+1, T+3, dan T+7. Ukuran model recurrent/CRC ditetapkan 64 unit agar kurva mudah dibandingkan; model memakai 14 hari lookback dan expanding rolling-origin split. Hasil berupa `timeline_predictions.csv` serta `forecast_timeline_T1.png`, `forecast_timeline_T3.png`, dan `forecast_timeline_T7.png`.
+
+Benchmark timeline adalah visualisasi lintasan prediksi pada holdout, bukan pengganti evaluasi error. Dataset yang dipakai saat ini masih agregat nasional satu seri (`grid_id=ALL`), bukan validasi spasial grid 5 km.
