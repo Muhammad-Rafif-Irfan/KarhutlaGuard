@@ -17,6 +17,11 @@ class RecurrentRegressor(nn.Module):
                 input_size, hidden, nonlinearity="tanh", num_layers=num_layers,
                 dropout=recurrent_dropout, batch_first=True,
             )
+        elif kind == "GRU":
+            self.recurrent = nn.GRU(
+                input_size, hidden, num_layers=num_layers,
+                dropout=recurrent_dropout, batch_first=True,
+            )
         elif kind == "LSTM":
             self.recurrent = nn.LSTM(
                 input_size, hidden, num_layers=num_layers,
