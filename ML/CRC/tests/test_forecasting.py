@@ -98,3 +98,55 @@ def test_fit_predict_keeps_all_horizons_pending():
                for row in predictions.itertuples())
     assert not predictions.supported.any()
     assert np.isfinite(predictions.hotspot_count_prediction).all()
+
+
+def test_chronological_holdout_evaluation_reports_crc_and_persistence():
+    from ML.CRC.inference import evaluate_holdout, fit_models
+    n = 50
+    dates = pd.date_range("2024-01-01", periods=n)
+    frames = []
+    for grid, offset in (("g", 0), ("h", 2)):
+        counts = (np.arange(n) * (1 + offset) % 9).astype(float)
+        frames.append(pd.DataFrame({
+            "grid_id": [grid] * n,
+            "date": dates,
+            "hotspot_count": counts,
+            "rainfall_mm": np.linspace(1, 20, n) + offset,
+            "temperature_c": np.linspace(25, 31, n) + offset,
+        }))
+    frame = pd.concat(frames, ignore_index=True)
+    models = fit_models(frame, train_fraction=.6, units=8, seed=11)
+    predictions, metrics = evaluate_holdout(frame, models)
+
+    cutoff = pd.Timestamp(models[1]["train_end_date"])
+    assert set(metrics.horizon) == {"T+1", "T+3", "T+7"}
+    assert set(predictions.horizon) == {"T+1", "T+3", "T+7"}
+    assert (predictions.target_date > cutoff).all()
+    assert (predictions.target_date - predictions.origin_date).dt.days.eq(
+        predictions.horizon.str.replace("T+", "", regex=False).astype(int)
+    ).all()
+    assert np.isfinite(predictions[[
+        "actual_hotspot_count", "crc_prediction", "persistence_prediction"
+    ]].to_numpy()).all()
+    assert (predictions.crc_prediction >= 0).all()
+    assert metrics.n_grid_date_samples.gt(0).all()
+    assert metrics.supported.eq(False).all()
+    assert metrics.status.eq("holdout_evaluated_not_yet_operational").all()
+
+
+def test_holdout_evaluation_rejects_absence_of_future_targets():
+    from ML.CRC.inference import evaluate_holdout, fit_models
+    n = 35
+    frame = pd.DataFrame({
+        "grid_id": ["g"] * n,
+        "date": pd.date_range("2024-01-01", periods=n),
+        "hotspot_count": np.arange(n) % 6,
+        "rain": np.arange(n, dtype=float),
+    })
+    models = fit_models(frame, train_fraction=.8, units=4, seed=3)
+    # A model trained on the full available date range has no future holdout.
+    full_models = fit_models(frame, train_fraction=.95, units=4, seed=3)
+    for model in full_models.values():
+        model["train_end_date"] = frame.date.max()
+    with pytest.raises(ValueError, match="No chronological holdout"):
+        evaluate_holdout(frame, full_models)
