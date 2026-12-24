@@ -1,0 +1,182 @@
+"""Prepare the spatial feature panel for leakage-safe CRC Sparse training.
+
+The adapter translates FIRMS thermal-anomaly counts to the CRC target name,
+keeps only explicitly covered FIRMS dates, and never imputes missing values.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .preprocessing import validate_daily_data
+
+KEYS = ["grid_id", "date"]
+TARGET_IN = "firms_hotspot_count"
+TARGET_OUT = "hotspot_count"
+DYNAMIC_FEATURES = (
+    "t2m_00_utc_c", "t2m_12_utc_c",
+    "swvl1_00_utc", "swvl1_12_utc",
+    "tp_daily_mm",
+)
+
+
+def _candidate_features(columns, peat_attributes=()):
+    columns = set(columns)
+    dynamic = [name for name in DYNAMIC_FEATURES if name in columns]
+    if len(dynamic) != len(DYNAMIC_FEATURES):
+        missing = sorted(set(DYNAMIC_FEATURES) - columns)
+        raise ValueError(f"Missing required ERA5-Land features: {missing}")
+    worldcover = sorted(
+        name for name in columns
+        if name.startswith("wc_") and name.endswith("_fraction")
+    )
+    geographic = [name for name in ("centroid_lat", "centroid_lon", "land_fraction") if name in columns]
+    peat = [name for name in peat_attributes if name in columns]
+    return dynamic, list(dict.fromkeys(geographic + worldcover + peat))
+
+
+def prepare_crc_frame(
+    panel: pd.DataFrame,
+    peat_attributes=(),
+    min_segment_days: int = 30,
+) -> tuple[pd.DataFrame, dict]:
+    if min_segment_days < 9:
+        raise ValueError("min_segment_days must be at least 9 for T+7 training")
+    required = set(KEYS + [TARGET_IN, "firms_covered", *DYNAMIC_FEATURES])
+    missing = required - set(panel.columns)
+    if missing:
+        raise ValueError(f"Grid-daily panel is missing columns: {sorted(missing)}")
+
+    dynamic, static_candidates = _candidate_features(panel.columns, peat_attributes)
+    data = panel[KEYS + [TARGET_IN, "firms_covered", *dynamic, *static_candidates]].copy()
+    data["grid_id"] = data.grid_id.astype(str)
+    data["date"] = pd.to_datetime(data.date, errors="raise").dt.normalize()
+    if data.duplicated(KEYS).any():
+        raise ValueError("Duplicate grid_id/date keys in spatial panel")
+    data[TARGET_IN] = pd.to_numeric(data[TARGET_IN], errors="coerce")
+    for name in dynamic + static_candidates:
+        data[name] = pd.to_numeric(data[name], errors="coerce")
+
+    # Static layers with any missing values are excluded as whole columns.
+    # This avoids pretending that absent peat/land-cover coverage is zero.
+    static_features = [
+        name for name in static_candidates
+        if np.isfinite(data[name].to_numpy(dtype=float)).all()
+    ]
+    dropped_static = sorted(set(static_candidates) - set(static_features))
+    feature_cols = dynamic + static_features
+
+    data = data.loc[data.firms_covered.fillna(False).astype(bool)].copy()
+    data = data.drop(columns=["firms_covered"])
+    data = data.rename(columns={TARGET_IN: TARGET_OUT})
+    data = data.sort_values(KEYS, kind="stable").reset_index(drop=True)
+
+    kept = []
+    excluded_grids = []
+    segment_lengths = {}
+    for grid_id, group in data.groupby("grid_id", sort=False):
+        group = group.sort_values("date", kind="stable").copy()
+        valid = (
+            np.isfinite(group[TARGET_OUT].to_numpy(dtype=float))
+            & np.isfinite(group[dynamic].to_numpy(dtype=float)).all(axis=1)
+        )
+        gaps = group.date.diff().dt.days.ne(1)
+        if len(gaps):
+            gaps.iloc[0] = True
+        segment_ids = (gaps | ~pd.Series(valid, index=group.index)).cumsum()
+        candidates = []
+        for _, segment in group.loc[valid].groupby(segment_ids.loc[group.index[valid]], sort=False):
+            if len(segment) >= min_segment_days:
+                candidates.append(segment)
+        if not candidates:
+            excluded_grids.append(str(grid_id))
+            continue
+        # Deterministic tie-break: longest first, then earliest start.
+        best = sorted(candidates, key=lambda x: (-len(x), x.date.iloc[0]))[0]
+        kept.append(best)
+        segment_lengths[str(grid_id)] = int(len(best))
+
+    if not kept:
+        raise ValueError(
+            "No grid cell has a sufficiently long continuous run of covered, "
+            "complete target and ERA5-Land observations."
+        )
+    result = pd.concat(kept, ignore_index=True)
+    result = result[KEYS + [TARGET_OUT] + feature_cols]
+    result = validate_daily_data(result)
+    report = {
+        "input_rows": int(len(panel)),
+        "output_rows": int(len(result)),
+        "input_grid_cells": int(panel.grid_id.nunique()),
+        "output_grid_cells": int(result.grid_id.nunique()),
+        "excluded_grid_cells": excluded_grids,
+        "min_segment_days": int(min_segment_days),
+        "segment_days_by_grid": segment_lengths,
+        "feature_columns": feature_cols,
+        "static_columns_excluded_due_to_missing_values": dropped_static,
+        "target": "FIRMS VIIRS thermal-anomaly detections; not confirmed fire labels",
+        "missing_policy": "No imputation. Uncovered FIRMS dates and incomplete dynamic-feature dates are excluded; each retained grid uses its longest consecutive complete segment.",
+    }
+    return result, report
+
+
+def main() -> None:
+    base = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--panel-dir", type=Path, default=base / "data/processed/model_dataset")
+    parser.add_argument("--peat-meta", type=Path, default=base / "data/processed/peat_grid_5km.parquet.meta.json")
+    parser.add_argument("--out", type=Path, default=base / "data/processed/crc_daily_dataset.parquet")
+    parser.add_argument("--min-segment-days", type=int, default=30)
+    parser.add_argument(
+        "--bbox", nargs=4, type=float, metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+        help="Optional geographic bounds used to select grid cells by centroid.",
+    )
+    args = parser.parse_args()
+
+    import geopandas as gpd
+    grid_path = base / "data/processed/indonesia_grid_5km.gpkg"
+    grid = gpd.read_file(grid_path)
+    if grid.crs is None:
+        raise ValueError("Target grid has no CRS")
+    if args.bbox:
+        west, south, east, north = args.bbox
+        if not (west < east and south < north):
+            raise ValueError("--bbox must be WEST SOUTH EAST NORTH with increasing bounds")
+        selected = grid.loc[
+            grid.centroid_lon.between(west, east)
+            & grid.centroid_lat.between(south, north), "grid_id"
+        ].astype(str).tolist()
+    else:
+        selected = grid.grid_id.astype(str).tolist()
+    if not selected:
+        raise ValueError("No target grid centroids fall within the requested selection")
+
+    paths = sorted(args.panel_dir.glob("karhutlaguard_grid_daily_*.parquet"))
+    if not paths:
+        raise FileNotFoundError(f"No monthly panel Parquet files found in {args.panel_dir}")
+    frames = [pd.read_parquet(path, filters=[("grid_id", "in", selected)]) for path in paths]
+    panel = pd.concat(frames, ignore_index=True)
+    peat_attributes = ()
+    if args.peat_meta.exists():
+        meta = json.loads(args.peat_meta.read_text(encoding="utf-8"))
+        peat_attributes = tuple(meta.get("peat_numeric_attributes", []))
+    prepared, report = prepare_crc_frame(panel, peat_attributes, args.min_segment_days)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    prepared.to_parquet(args.out, index=False, compression="zstd")
+    report["output_file"] = str(args.out)
+    report["selection"] = {
+        "bbox_wsen": args.bbox,
+        "selected_grid_cells_before_completeness_filter": len(selected),
+    }
+    args.out.with_suffix(args.out.suffix + ".meta.json").write_text(
+        json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(report, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()
