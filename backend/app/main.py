@@ -245,3 +245,80 @@ def forecast_readiness():
         ],
         "message": "Forecasts remain unavailable until a versioned snapshot passes chronological spatial holdout review.",
     }
+
+@app.get("/api/insights/firms")
+def firms_insights(
+    start_date: str | None = None,
+    end_date: str | None = None,
+    satellite: Literal["ALL", "NOAA-20", "NOAA-21"] = "ALL",
+):
+    """Aggregate the acquired FIRMS sample for descriptive insights only."""
+    from datetime import date
+    from collections import defaultdict
+    from fastapi import HTTPException
+
+    try:
+        start = date.fromisoformat(start_date) if start_date else None
+        end = date.fromisoformat(end_date) if end_date else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Dates must use YYYY-MM-DD format.")
+    if start and end and start > end:
+        raise HTTPException(status_code=422, detail="start_date must not be after end_date.")
+
+    selected = FIRMS_FILES.items() if satellite == "ALL" else [(satellite, FIRMS_FILES[satellite])]
+    daily = defaultdict(lambda: {"date": "", "count": 0, "noaa20": 0, "noaa21": 0, "frp_sum": 0.0, "frp_count": 0})
+    daynight = {"D": 0, "N": 0, "unknown": 0}
+    total = 0
+    frp_values = []
+    dates_present = set()
+    for sensor, path in selected:
+        if not path.exists():
+            continue
+        with path.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                acquired = date.fromisoformat(row["acq_date"])
+                if (start and acquired < start) or (end and acquired > end):
+                    continue
+                key = acquired.isoformat()
+                dates_present.add(key)
+                bucket = daily[key]
+                bucket["date"] = key
+                bucket["count"] += 1
+                bucket["noaa20" if sensor == "NOAA-20" else "noaa21"] += 1
+                total += 1
+                dn = (row.get("daynight") or "").upper()
+                daynight[dn if dn in ("D", "N") else "unknown"] += 1
+                raw_frp = row.get("frp")
+                if raw_frp:
+                    try:
+                        value = float(raw_frp)
+                    except ValueError:
+                        continue
+                    if value >= 0 and value == value and value != float("inf"):
+                        bucket["frp_sum"] += value
+                        bucket["frp_count"] += 1
+                        frp_values.append(value)
+
+    daily_rows = []
+    for key in sorted(daily):
+        item = daily[key]
+        daily_rows.append({
+            "date": key,
+            "detections": item["count"],
+            "noaa20": item["noaa20"],
+            "noaa21": item["noaa21"],
+            "mean_frp_mw": round(item["frp_sum"] / item["frp_count"], 3) if item["frp_count"] else None,
+        })
+    return {
+        "status": "descriptive_acquired_sample",
+        "record_type": "satellite_hotspot_detection",
+        "is_confirmed_fire": False,
+        "sample_scope": "committed_acquired_five_day_csv",
+        "filters": {"start_date": start_date, "end_date": end_date, "satellite": satellite},
+        "total_detections": total,
+        "dates_with_records": sorted(dates_present),
+        "daily": daily_rows,
+        "daynight": daynight,
+        "mean_frp_mw": round(sum(frp_values) / len(frp_values), 3) if frp_values else None,
+        "coverage_note": "Counts describe only rows in the acquired sample. A date absent from this response is unknown, not zero activity; detections are not confirmed fires.",
+    }
