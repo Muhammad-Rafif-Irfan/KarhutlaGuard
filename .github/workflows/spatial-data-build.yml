@@ -7,6 +7,8 @@ on:
     paths:
       - .github/workflows/spatial-data-build.yml
       - data/processed/build_worldcover_grid_features.py
+      - data/processed/build_era5land_grid_mapping.py
+      - data/processed/tests/test_era5land_grid_mapping.py
   workflow_dispatch:
     inputs:
       start_month:
