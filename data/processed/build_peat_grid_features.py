@@ -10,6 +10,7 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 from shapely import STRtree
 
 
@@ -70,8 +71,8 @@ def area_weighted_grid_features(
     if pairs.size == 0:
         raise ValueError("No intersections between SimU polygons and target grid")
     sim_idx, grid_idx = pairs[0], pairs[1]
-    intersections = s.geometry.to_numpy()[sim_idx].intersection(g.geometry.to_numpy()[grid_idx])
-    areas = np.asarray([geom.area for geom in intersections], dtype=float)
+    intersections = shapely.intersection(s.geometry.to_numpy()[sim_idx], g.geometry.to_numpy()[grid_idx])
+    areas = np.asarray(shapely.area(intersections), dtype=float)
     valid = np.isfinite(areas) & (areas > 0)
     sim_idx, grid_idx, areas = sim_idx[valid], grid_idx[valid], areas[valid]
     joined = pd.DataFrame({
