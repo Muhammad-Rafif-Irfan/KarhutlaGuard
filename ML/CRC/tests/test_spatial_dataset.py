@@ -32,7 +32,7 @@ def sample_panel():
 
 def test_converts_target_and_drops_incomplete_static_column_without_imputation():
     prepared, report = prepare_crc_frame(
-        sample_panel(), peat_attributes=("peat_fraction",), min_segment_days=9
+        sample_panel(), peat_attributes=("peat_fraction",), min_segment_days=12
     )
     assert "hotspot_count" in prepared
     assert "firms_hotspot_count" not in prepared
@@ -45,7 +45,7 @@ def test_converts_target_and_drops_incomplete_static_column_without_imputation()
 def test_uncovered_days_split_segments_and_are_not_zero_filled():
     panel = sample_panel()
     panel.loc[(panel.grid_id == "g1") & (panel.date == pd.Timestamp("2024-01-07")), "firms_covered"] = False
-    prepared, _ = prepare_crc_frame(panel, min_segment_days=9)
+    prepared, _ = prepare_crc_frame(panel, min_segment_days=12)
     assert "g1" not in set(prepared.grid_id)
     assert "g2" in set(prepared.grid_id)
 
@@ -53,7 +53,7 @@ def test_uncovered_days_split_segments_and_are_not_zero_filled():
 def test_missing_dynamic_day_is_not_imputed():
     panel = sample_panel()
     panel.loc[(panel.grid_id == "g1") & (panel.date == pd.Timestamp("2024-01-07")), "tp_daily_mm"] = np.nan
-    prepared, _ = prepare_crc_frame(panel, min_segment_days=9)
+    prepared, _ = prepare_crc_frame(panel, min_segment_days=12)
     assert "g1" not in set(prepared.grid_id)  # neither side of the gap reaches nine complete days
 
 
@@ -61,4 +61,4 @@ def test_rejects_duplicate_grid_date_keys():
     panel = sample_panel()
     panel = pd.concat([panel, panel.iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError, match="Duplicate"):
-        prepare_crc_frame(panel, min_segment_days=9)
+        prepare_crc_frame(panel, min_segment_days=12)
