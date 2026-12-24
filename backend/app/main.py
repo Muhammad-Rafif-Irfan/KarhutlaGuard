@@ -322,3 +322,94 @@ def firms_insights(
         "mean_frp_mw": round(sum(frp_values) / len(frp_values), 3) if frp_values else None,
         "coverage_note": "Counts describe only rows in the acquired sample. A date absent from this response is unknown, not zero activity; detections are not confirmed fires.",
     }
+
+# Spatial preprocessing artifacts are produced by GitHub Actions and must be
+# explicitly installed/mounted before the API can serve them. The API never
+# treats an Actions artifact's existence as proof that it is deployed.
+SPATIAL_DATA_DIR = Path(
+    os.getenv("KARHUTLAGUARD_SPATIAL_DATA_DIR", str(Path(__file__).resolve().parents[2] / "data" / "processed"))
+)
+
+
+@app.get("/api/spatial/readiness")
+def spatial_readiness():
+    """Report whether the generated 5 km spatial panel is installed for API use."""
+    model_dir = SPATIAL_DATA_DIR / "model_dataset"
+    manifest_path = model_dir / "manifest.json"
+    grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
+    if not manifest_path.is_file() or not grid_path.is_file():
+        return {
+            "status": "artifact_not_installed",
+            "available": False,
+            "grid_available": grid_path.is_file(),
+            "panel_available": manifest_path.is_file(),
+            "grid_cells": None,
+            "date_range": None,
+            "months_available": [],
+            "expected_months": 24,
+            "static_features": {"peatland": False, "worldcover": False},
+            "map_layer_available": False,
+            "message": "Spatial preprocessing completed in CI, but its artifact is not installed in this API runtime.",
+            "limitations": [
+                "The January 2024 CI pilot is not a complete historical dataset.",
+                "A 5 km target grid does not imply 5 km native resolution for source datasets.",
+                "FIRMS detections are thermal anomalies, not confirmed fires.",
+            ],
+        }
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {
+            "status": "invalid_manifest",
+            "available": False,
+            "grid_available": grid_path.is_file(),
+            "panel_available": False,
+            "grid_cells": None,
+            "date_range": None,
+            "months_available": [],
+            "expected_months": 24,
+            "static_features": {"peatland": False, "worldcover": False},
+            "map_layer_available": False,
+            "message": "The spatial panel manifest is unreadable.",
+            "limitations": [],
+        }
+
+    months = [
+        item.get("month")
+        for item in manifest.get("monthly_outputs", [])
+        if isinstance(item, dict) and isinstance(item.get("month"), str)
+    ]
+    static_features = {
+        "peatland": bool(manifest.get("peat_features_included")),
+        "worldcover": bool(manifest.get("worldcover_features_included")),
+    }
+    expected_months = 24  # 2024-01 through 2025-12, the project's planned study window
+    complete = (
+        len(set(months)) >= expected_months
+        and static_features["peatland"]
+        and static_features["worldcover"]
+    )
+    return {
+        "status": "available" if complete else "pilot_available",
+        "available": complete,
+        "grid_available": True,
+        "panel_available": True,
+        "grid_cells": manifest.get("grid_cells"),
+        "date_range": manifest.get("date_range"),
+        "months_available": sorted(set(months)),
+        "expected_months": expected_months,
+        "static_features": static_features,
+        "map_layer_available": False,
+        "message": (
+            "The complete planned 2024–2025 spatial panel is installed."
+            if complete
+            else "A partial spatial panel is installed; complete the 2024–2025 coverage before model validation."
+        ),
+        "limitations": [
+            "The spatial panel is not yet exposed as a map layer.",
+            "A 5 km target grid does not imply 5 km native resolution for source datasets.",
+            "FIRMS detections are thermal anomalies, not confirmed fires.",
+            "Missing source coverage remains missing; it is not silently imputed as zero.",
+        ],
+    }
