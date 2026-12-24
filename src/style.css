@@ -40,3 +40,6 @@
 .hotspot-detail > small { display: block; padding-top: 8px; border-top: 1px solid #e8eee8; color: #8b968c; font-size: 8px; line-height: 1.5; }
 
 .hotspot-detail-head > div { display: flex; align-items: center; gap: 9px; }
+
+.map-filter-row .frp-filter { width: 88px; min-width: 72px; border: 1px solid #dfe6df; background: #fff; color: #425347; border-radius: 4px; padding: 7px 8px; font: inherit; }
+@media(max-width:760px){.map-filter-row .frp-filter{width:82px}}
