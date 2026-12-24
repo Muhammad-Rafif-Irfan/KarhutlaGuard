@@ -48,6 +48,10 @@ The UI's `data/demo/observations.csv` remains hand-authored, synthetic, arbitrar
 
 `GET /api/observations/firms?start_date=2026-12-19&end_date=2026-12-23&satellite=ALL` returns the acquired NOAA-20/NOAA-21 sample as GeoJSON. `satellite` accepts `ALL`, `NOAA-20`, or `NOAA-21`; dates use `YYYY-MM-DD`. The response includes per-sensor counts, selected filters, and a coverage caveat. Only the dates present in the committed samples are represented; no zero-activity inference is made for missing dates. This is a static acquired sample, not a live FIRMS feed.
 
+## Forecast publication readiness API
+
+`GET /api/forecast/readiness` reports whether a versioned scheduled snapshot is available, the T+1/T+3/T+7 publication states, spatial-validation status, and current blockers. It is a status endpoint only: it does not train a model or trigger inference. Until spatial grid-daily data and chronological spatial holdout review are complete and a scheduled snapshot is published, all horizons remain `pending` and `supported=false`.
+
 ## Dataset provenance API
 
 `GET /api/data/sources` exposes the dataset catalog from `data/manifest.json`, including source, product/version, coverage, resolution, acquisition status, record count (when supplied), and caveats. This endpoint is a provenance catalog only: `acquired_limited_sample` does not mean complete model-ready coverage, and an empty discontinued sensor response is not interpreted as zero fire activity. The endpoint does not expose credentials or raw file contents.
