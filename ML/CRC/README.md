@@ -40,11 +40,17 @@ This step prepares data only. It does not establish forecast skill; the
 chronological holdout evaluation must be completed before any horizon is
 marked supported or operational.
 
-### Benchmark kapasitas dan timeline
 
-Workflow `crc-spatial-tests.yml` menjalankan dua benchmark yang berbeda:
+### Benchmark final dengan hyperparameter terbaik
 
-- `benchmark_capacity_comparison.py`: CRC Sparse, RNN, GRU, dan LSTM dibandingkan pada 12 ukuran unit. CRC Dense tidak disertakan. Selain metrik error, hasil menyertakan grafik batang `total_parameters_by_units.png` dan tabel `total_parameters_by_units.csv` yang menghitung parameter trainable + fixed.
-- `benchmark_timeline.py`: membandingkan kurva prediksi harian dengan hotspot aktual secara kronologis untuk T+1, T+3, dan T+7. Ukuran model recurrent/CRC ditetapkan 64 unit agar kurva mudah dibandingkan; model memakai 14 hari lookback dan expanding rolling-origin split. Hasil berupa `timeline_predictions.csv` serta `forecast_timeline_T1.png`, `forecast_timeline_T3.png`, dan `forecast_timeline_T7.png`.
+Workflow membekukan konfigurasi terbaik dari artifact validasi-only pada run 51547455574 (https://github.com/Muhammad-Rafif-Irfan/KarhutlaGuard/actions/runs/51547455574). Model yang dibandingkan hanya **CRC Sparse, RNN, dan LSTM**; GRU dan baseline lain tidak masuk ke dua benchmark ini.
 
-Benchmark timeline adalah visualisasi lintasan prediksi pada holdout, bukan pengganti evaluasi error. Dataset yang dipakai saat ini masih agregat nasional satu seri (`grid_id=ALL`), bukan validasi spasial grid 5 km.
+Konfigurasi dipilih terpisah untuk T+1, T+3, dan T+7:
+- CRC Sparse: unit 192 untuk T+1/T+3; unit 256 untuk T+7. Density 0.03 dan leak rate 0.3; spectral radius, input scale, dan Ridge alpha mengikuti hasil tuning per horizon.
+- RNN dan LSTM: 64 unit, dengan lookback, optimizer, learning rate, weight decay, dropout, jumlah layer, dan batch size mengikuti konfigurasi terbaik per horizon.
+
+`benchmark_capacity_comparison.py` mengevaluasi error pada chronological rolling holdout dan melaporkan trainable/fixed/total parameter count untuk konfigurasi terbaik tersebut. Ini merupakan perbandingan kapasitas konfigurasi terpilih, bukan lagi sweep 12 ukuran unit.
+
+`benchmark_timeline.py` menghasilkan prediksi harian pada holdout untuk T+1, T+3, dan T+7. Kedua benchmark memakai 3 seeds, expanding chronological folds (train 365 hari, validation 60 hari, test 60 hari, step 60 hari), dan early stopping berbasis validation. Hyperparameter tidak dituning ulang pada test fold. Output disimpan sebagai artifact `crc-tuned-capacity-benchmark` dan `crc-forecast-timeline-benchmark`.
+
+Dataset masih satu seri agregat nasional (`grid_id=ALL`), bukan validasi spasial grid 5 km. Hasil tidak boleh ditafsirkan sebagai performa prediksi spasial atau forecast operasional.
