@@ -71,3 +71,18 @@
 .province-detail-metrics span{font-size:7px;letter-spacing:.5px;color:#87958a}
 .province-detail-metrics strong{font-size:17px;color:#405447;font-variant-numeric:tabular-nums}
 .province-detail>small{display:block;margin-top:10px;color:#8b968c;font-size:8px;line-height:1.5}
+
+
+/* Province detection drill-down */
+.province-detection-list{margin-top:13px;padding-top:11px;border-top:1px solid #e8eee8}
+.province-detection-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.province-detection-list-head>b{font-size:9px;color:#526656}
+.province-detection-list-head>span{font-size:8px;color:#8a968c}
+.province-detection-list .table-wrap{max-height:300px;overflow:auto}
+.province-detection-list table{width:100%;border-collapse:collapse;min-width:510px}
+.province-detection-list th{position:sticky;top:0;background:#f3f6f2;z-index:1;text-align:left;font-size:7px;letter-spacing:.4px;color:#87958a;padding:7px 8px}
+.province-detection-list td{padding:8px;border-top:1px solid #edf1ed;color:#637267;font-size:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.province-time{display:block;margin-top:3px;color:#98a198;font-size:7px}
+.province-detection-focus{border:1px solid #dfe8de;background:#fff;color:#55765b;border-radius:3px;padding:5px 7px;font-size:8px;cursor:pointer}
+.province-detection-focus:hover{background:#edf4ec}
+.province-empty{padding:10px 0;color:#89958b;font-size:8px}
