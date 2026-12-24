@@ -116,3 +116,28 @@ def test_forecast_readiness_is_explicitly_unavailable_until_spatial_snapshot_rev
     assert [item["horizon"] for item in payload["horizons"]] == ["T+1", "T+3", "T+7"]
     assert all(item["supported"] is False and item["snapshot_available"] is False for item in payload["horizons"])
     assert any("national aggregate" in blocker for blocker in payload["blockers"])
+
+def test_firms_insights_aggregate_only_acquired_records_without_filling_missing_dates():
+    response = client.get("/api/insights/firms")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "descriptive_acquired_sample"
+    assert payload["is_confirmed_fire"] is False
+    assert payload["total_detections"] == 1369
+    assert payload["dates_with_records"] == sorted(payload["dates_with_records"])
+    assert sum(item["detections"] for item in payload["daily"]) == 1369
+    assert all(item["detections"] == item["noaa20"] + item["noaa21"] for item in payload["daily"])
+    assert set(payload["daynight"]) == {"D", "N", "unknown"}
+    assert "not zero activity" in payload["coverage_note"]
+
+
+def test_firms_insights_can_filter_to_one_sensor_and_day():
+    response = client.get(
+        "/api/insights/firms",
+        params={"start_date": "2026-12-19", "end_date": "2026-12-19", "satellite": "NOAA-20"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total_detections"] == sum(item["detections"] for item in payload["daily"])
+    assert all(item["noaa21"] == 0 for item in payload["daily"])
+    assert all(item["noaa20"] == item["detections"] for item in payload["daily"])
