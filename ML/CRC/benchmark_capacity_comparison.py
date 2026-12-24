@@ -184,7 +184,7 @@ def run(args):
     rows = []
     fold_id = 0
     train_end = first_train
-    while train_end + args.valid_days < n:
+    while train_end + args.valid_days + args.test_days <= n:
         fold_id += 1
         val_end = train_end + args.valid_days
         test_end = min(val_end + args.test_days, n)
@@ -193,8 +193,16 @@ def run(args):
               f"test {dates.iloc[val_end].date()}..{dates.iloc[test_end-1].date()}")
         scaled, lo, hi = scale_fold(values, train_end)
 
-        # Generate the fixed reservoir states once per fold/seed/size. A row
-        # corresponds to the state driven by the input at that origin date.
+        # Cache each causal reservoir once per fold. Its states are reused for
+        # T+1/T+3/T+7; recomputing eigendecompositions for every horizon is wasteful.
+        reservoir_cache = {}
+        for model_name, sparse in (("CRC Sparse", True), ("CRC Dense", False)):
+            for units in UNITS:
+                for seed in range(args.seeds):
+                    reservoir_cache[(model_name, units, seed)] = crc_stateful_features(
+                        scaled, units, seed, sparse=sparse
+                    )
+
         for horizon in HORIZONS:
             train_targets = np.arange(lookback - 1 + horizon, train_end)
             val_targets = np.arange(train_end, val_end)
@@ -246,7 +254,7 @@ def run(args):
             for model_name, sparse in (("CRC Sparse", True), ("CRC Dense", False)):
                 for units in UNITS:
                     for seed in range(args.seeds):
-                        features, fixed = crc_stateful_features(scaled, units, seed, sparse=sparse)
+                        features, fixed = reservoir_cache[(model_name, units, seed)]
                         train_fx = features[train_origins]
                         val_fx = features[val_origins]
                         test_fx = features[test_origins]
