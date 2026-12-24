@@ -175,16 +175,14 @@ jobs:
         run: |
           python -m pip install -r ML/CRC/requirements.txt matplotlib
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Run timeline forecast benchmark
+      - name: Run tuned timeline forecast benchmark
         run: |
           python -m ML.CRC.benchmark_timeline \
             --data data/processed/daily_national_2024_2025.csv \
             --out timeline_benchmark_results \
-            --units 64 \
-            --seed 42 \
+            --seeds 3 \
             --epochs 120 \
             --patience 15 \
-            --lookback 14 \
             --train-days 365 \
             --valid-days 60 \
             --test-days 60 \
@@ -194,6 +192,43 @@ jobs:
         with:
           name: crc-forecast-timeline-benchmark
           path: timeline_benchmark_results/
+          retention-days: 30
+
+
+  capacity-parameter-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ML/CRC
+            data/processed/daily_national_2024_2025.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install benchmark dependencies
+        run: |
+          python -m pip install -r ML/CRC/requirements.txt matplotlib
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run tuned capacity and parameter benchmark
+        run: |
+          python -m ML.CRC.benchmark_capacity_comparison \
+            --data data/processed/daily_national_2024_2025.csv \
+            --out capacity_benchmark_results \
+            --seeds 3 \
+            --epochs 120 \
+            --patience 15 \
+            --train-days 365 \
+            --valid-days 60 \
+            --test-days 60 \
+            --step-days 60
+      - name: Upload capacity benchmark outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: crc-tuned-capacity-benchmark
+          path: capacity_benchmark_results/
           retention-days: 30
 
   frontend-build:
