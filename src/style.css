@@ -92,3 +92,12 @@
 .firms-records tbody tr:has(.province-detection-focus){transition:background .15s ease}
 .firms-records tbody tr:hover{background:#f7faf6}
 .firms-records .province-detection-focus{white-space:nowrap}
+
+
+.firms-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px 4px;color:#829087;font-size:9px}
+.firms-pagination>div{display:flex;align-items:center;gap:9px}
+.firms-pagination button{border:1px solid #dfe7df;background:#fff;border-radius:4px;padding:6px 10px;color:#536b58;font-size:9px;cursor:pointer}
+.firms-pagination button:hover:not(:disabled){background:#edf4ec}
+.firms-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.firms-pagination>div>span{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:640px){.firms-pagination{align-items:flex-start;flex-direction:column}.firms-pagination>div{width:100%;justify-content:space-between}}
