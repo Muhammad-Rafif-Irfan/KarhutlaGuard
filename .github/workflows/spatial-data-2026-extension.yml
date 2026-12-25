@@ -180,11 +180,15 @@ jobs:
             data/processed/firms_grid_5km.meta.json
             data/processed/firms_grid_5km_2026.csv
             data/processed/firms_grid_5km_2026.meta.json
+            data/processed/era5land_to_grid_5km.csv
+            data/processed/era5land_to_grid_5km.csv.meta.json
             data/processed/era5land_to_grid_5km_2026.csv
             data/processed/era5land_to_grid_5km_2026.csv.meta.json
             data/processed/era5land_grid_daily/
             data/processed/peat_grid_5km.parquet
+            data/processed/peat_grid_5km.parquet.meta.json
             data/processed/worldcover_grid_5km.parquet
+            data/processed/worldcover_grid_5km.parquet.meta.json
             data/processed/model_dataset/
             data/processed/forecasts/latest.json
           if-no-files-found: warn

@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-"""Validate the extracted KarhutlaGuard spatial runtime artifact.
-
-The API needs only the target-grid GeoPackage and the monthly model panel.
-Large intermediate ERA5-Land and static-feature source files are not required
-by the current read-only spatial API endpoints.
-"""
+"""Validate an extracted KarhutlaGuard spatial runtime artifact."""
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
+from datetime import date
 from pathlib import Path
 
 
-EXPECTED_MONTHS = [
-    f"{year}-{month:02d}"
-    for year in (2024, 2025)
-    for month in range(1, 13)
-]
-EXPECTED_DATE_RANGE = ["2024-01-01", "2025-12-31"]
+EXPECTED_START_DATE = date(2024, 1, 1)
 
 
 def resolve_data_root(source: Path) -> Path:
@@ -36,24 +28,41 @@ def resolve_data_root(source: Path) -> Path:
     )
 
 
+def expected_months_for_range(date_range: list[str]) -> tuple[list[str], list[str]]:
+    if not isinstance(date_range, list) or len(date_range) != 2:
+        raise ValueError("Expected date_range as [start_date, end_date].")
+    try:
+        start, end = (date.fromisoformat(value) for value in date_range)
+    except (TypeError, ValueError):
+        raise ValueError("Expected date_range with ISO calendar dates.") from None
+    if start != EXPECTED_START_DATE or end < start:
+        raise ValueError("Expected date_range beginning 2024-01-01 and ending after the start date.")
+    last_day = calendar.monthrange(end.year, end.month)[1]
+    if end.day != last_day:
+        raise ValueError("Expected date_range to end on the final day of a calendar month.")
+    months = []
+    year, month = start.year, start.month
+    while (year, month) <= (end.year, end.month):
+        months.append(f"{year}-{month:02d}")
+        month += 1
+        if month == 13:
+            year, month = year + 1, 1
+    return months, [start.isoformat(), end.isoformat()]
+
+
 def validate_runtime_data(data_root: Path) -> dict:
     """Validate every file the current spatial API requires."""
     data_root = data_root.resolve()
     grid_path = data_root / "indonesia_grid_5km.gpkg"
     model_dir = data_root / "model_dataset"
     manifest_path = model_dir / "manifest.json"
-
     if not grid_path.is_file():
         raise FileNotFoundError(f"Missing target grid: {grid_path}")
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Missing model manifest: {manifest_path}")
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("date_range") != EXPECTED_DATE_RANGE:
-        raise ValueError(
-            f"Expected date_range {EXPECTED_DATE_RANGE}, got {manifest.get('date_range')!r}"
-        )
-
+    expected_months, date_range = expected_months_for_range(manifest.get("date_range"))
     monthly_outputs = manifest.get("monthly_outputs")
     if not isinstance(monthly_outputs, list):
         raise ValueError("manifest.monthly_outputs must be a list")
@@ -71,14 +80,13 @@ def validate_runtime_data(data_root: Path) -> dict:
             raise ValueError(f"Duplicate monthly manifest entry: {month}")
         files_by_month[month] = filename
 
-    missing_months = [month for month in EXPECTED_MONTHS if month not in files_by_month]
-    unexpected_months = sorted(set(files_by_month) - set(EXPECTED_MONTHS))
+    missing_months = [month for month in expected_months if month not in files_by_month]
+    unexpected_months = sorted(set(files_by_month) - set(expected_months))
     if missing_months or unexpected_months:
         raise ValueError(
             f"Monthly coverage mismatch; missing={missing_months}, "
             f"unexpected={unexpected_months}"
         )
-
     missing_files = [
         month for month, filename in files_by_month.items()
         if not (model_dir / filename).is_file()
@@ -92,33 +100,28 @@ def validate_runtime_data(data_root: Path) -> dict:
     }
     if not all(static_features.values()):
         raise ValueError(f"Required static features are not included: {static_features}")
-
     return {
         "data_dir": str(data_root),
         "grid_file": str(grid_path),
         "grid_size_bytes": grid_path.stat().st_size,
         "grid_cells": manifest.get("grid_cells"),
-        "date_range": manifest["date_range"],
+        "date_range": date_range,
         "monthly_files": len(files_by_month),
-        "monthly_file_names": [files_by_month[month] for month in EXPECTED_MONTHS],
+        "monthly_file_names": [files_by_month[month] for month in expected_months],
         "static_features": static_features,
         "api_runtime_ready": True,
         "quality_notes": [
-            "ERA5-Land precipitation for 2025-12-31 remains missing until the January 2026 source month is acquired.",
             "FIRMS detections are thermal anomalies, not confirmed fire labels.",
             "The 5 km target grid does not increase ERA5-Land native source resolution.",
+            "Missing source coverage remains unknown and is not interpreted as zero.",
         ],
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--source",
-        type=Path,
-        required=True,
-        help="Extracted GitHub Actions artifact directory.",
-    )
+    parser.add_argument("--source", type=Path, required=True,
+                        help="Extracted GitHub Actions artifact directory.")
     args = parser.parse_args()
     data_root = resolve_data_root(args.source)
     report = validate_runtime_data(data_root)
