@@ -524,4 +524,5 @@ def test_forecast_grid_joins_snapshot_records_to_target_cell_geometry(monkeypatc
     feature = payload["features"][0]
     assert feature["properties"]["grid_id"] == "g1"
     assert feature["properties"]["hotspot_count_prediction"] == 2.5
-    assert feature["geometry"]["type"] == "Polygon"
+    assert feature["geometry"]["type"] == "Point"
+    assert feature["geometry"]["coordinates"] == [100.025, 0.025]
