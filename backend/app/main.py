@@ -348,8 +348,8 @@ def spatial_readiness():
             "months_available": [],
             "expected_months": 24,
             "static_features": {"peatland": False, "worldcover": False},
-            "map_layer_available": False,
-            "message": "Spatial preprocessing completed in CI, but its artifact is not installed in this API runtime.",
+            "map_layer_available": grid_path.is_file(),
+            "message": "The target-grid geometry and daily panel must be installed separately in this API runtime.",
             "limitations": [
                 "The January 2024 CI pilot is not a complete historical dataset.",
                 "A 5 km target grid does not imply 5 km native resolution for source datasets.",
@@ -370,8 +370,8 @@ def spatial_readiness():
             "months_available": [],
             "expected_months": 24,
             "static_features": {"peatland": False, "worldcover": False},
-            "map_layer_available": False,
-            "message": "The spatial panel manifest is unreadable.",
+            "map_layer_available": grid_path.is_file(),
+            "message": "The spatial panel manifest is unreadable; the target-grid geometry may still be available.",
             "limitations": [],
         }
 
@@ -407,7 +407,7 @@ def spatial_readiness():
             else "A partial spatial panel is installed; complete the 2024–2025 coverage before model validation."
         ),
         "limitations": [
-            "The grid geometry is available as a map layer; daily grid attributes are not yet exposed.",
+            "Daily attributes are exposed per selected grid cell when the corresponding monthly panel file is installed.",
             "A 5 km target grid does not imply 5 km native resolution for source datasets.",
             "FIRMS detections are thermal anomalies, not confirmed fires.",
             "Missing source coverage remains missing; it is not silently imputed as zero.",
