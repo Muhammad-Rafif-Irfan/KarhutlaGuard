@@ -28,14 +28,19 @@ def resolve_data_root(source: Path) -> Path:
     )
 
 
-def expected_months_for_range(date_range: list[str]) -> tuple[list[str], list[str]]:
+def expected_months_for_range(
+    date_range: list[str], *, allow_standalone_year: bool = False
+) -> tuple[list[str], list[str]]:
     if not isinstance(date_range, list) or len(date_range) != 2:
         raise ValueError("Expected date_range as [start_date, end_date].")
     try:
         start, end = (date.fromisoformat(value) for value in date_range)
     except (TypeError, ValueError):
         raise ValueError("Expected date_range with ISO calendar dates.") from None
-    if start != EXPECTED_START_DATE or end < start:
+    if allow_standalone_year:
+        if start != date(start.year, 1, 1) or end != date(start.year, 12, 31):
+            raise ValueError("Standalone dataset must cover exactly one full calendar year (Jan 1 through Dec 31).")
+    elif start != EXPECTED_START_DATE or end < start:
         raise ValueError("Expected date_range beginning 2024-01-01 and ending after the start date.")
     last_day = calendar.monthrange(end.year, end.month)[1]
     if end.day != last_day:
@@ -50,7 +55,7 @@ def expected_months_for_range(date_range: list[str]) -> tuple[list[str], list[st
     return months, [start.isoformat(), end.isoformat()]
 
 
-def validate_runtime_data(data_root: Path) -> dict:
+def validate_runtime_data(data_root: Path, *, allow_standalone_year: bool = False) -> dict:
     """Validate every file the current spatial API requires."""
     data_root = data_root.resolve()
     grid_path = data_root / "indonesia_grid_5km.gpkg"
@@ -62,7 +67,9 @@ def validate_runtime_data(data_root: Path) -> dict:
         raise FileNotFoundError(f"Missing model manifest: {manifest_path}")
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    expected_months, date_range = expected_months_for_range(manifest.get("date_range"))
+    expected_months, date_range = expected_months_for_range(
+        manifest.get("date_range"), allow_standalone_year=allow_standalone_year
+    )
     monthly_outputs = manifest.get("monthly_outputs")
     if not isinstance(monthly_outputs, list):
         raise ValueError("manifest.monthly_outputs must be a list")
@@ -98,9 +105,11 @@ def validate_runtime_data(data_root: Path) -> dict:
         "peatland": bool(manifest.get("peat_features_included")),
         "worldcover": bool(manifest.get("worldcover_features_included")),
     }
-    if not all(static_features.values()):
+    if not allow_standalone_year and not all(static_features.values()):
         raise ValueError(f"Required static features are not included: {static_features}")
+    standalone = allow_standalone_year
     return {
+        "dataset_mode": "standalone_calendar_year" if standalone else "historical_extended",
         "data_dir": str(data_root),
         "grid_file": str(grid_path),
         "grid_size_bytes": grid_path.stat().st_size,
@@ -109,7 +118,8 @@ def validate_runtime_data(data_root: Path) -> dict:
         "monthly_files": len(files_by_month),
         "monthly_file_names": [files_by_month[month] for month in expected_months],
         "static_features": static_features,
-        "api_runtime_ready": True,
+        "api_runtime_ready": not standalone,
+        "forecast_input_ready": True,
         "quality_notes": [
             "FIRMS detections are thermal anomalies, not confirmed fire labels.",
             "The 5 km target grid does not increase ERA5-Land native source resolution.",
@@ -122,9 +132,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True,
                         help="Extracted GitHub Actions artifact directory.")
+    parser.add_argument("--allow-standalone-year", action="store_true",
+                        help="Accept one complete calendar-year artifact without static peatland/WorldCover layers.")
     args = parser.parse_args()
     data_root = resolve_data_root(args.source)
-    report = validate_runtime_data(data_root)
+    report = validate_runtime_data(data_root, allow_standalone_year=args.allow_standalone_year)
     print(json.dumps(report, indent=2))
     print("\nSet this environment variable in the API runtime:")
     print(f"KARHUTLAGUARD_SPATIAL_DATA_DIR={data_root}")
