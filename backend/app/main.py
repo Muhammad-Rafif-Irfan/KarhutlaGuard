@@ -488,3 +488,83 @@ def spatial_grid(
             "land_fraction": "Fraction of target cell intersecting the Indonesia boundary",
         },
     }
+
+
+@app.get("/api/spatial/cell/{grid_id}")
+def spatial_cell_detail(grid_id: str, date: str | None = None):
+    """Return one grid cell's daily feature row from the installed monthly panel."""
+    from datetime import date as date_type
+    from fastapi import HTTPException
+
+    if not grid_id or len(grid_id) > 64:
+        raise HTTPException(status_code=422, detail="grid_id must be a non-empty ID of at most 64 characters.")
+
+    manifest_path = SPATIAL_DATA_DIR / "model_dataset" / "manifest.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=503, detail="The daily spatial panel is not installed in this API runtime.")
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="The daily spatial panel manifest is unreadable.")
+
+    date_range = manifest.get("date_range") or []
+    if date is None:
+        if len(date_range) != 2:
+            raise HTTPException(status_code=503, detail="The panel manifest has no valid date range.")
+        selected_date = date_range[1]
+    else:
+        try:
+            selected_date = date_type.fromisoformat(date).isoformat()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="date must use YYYY-MM-DD format.")
+
+    monthly = next(
+        (item for item in manifest.get("monthly_outputs", [])
+         if isinstance(item, dict) and str(item.get("month", "")) == selected_date[:7]),
+        None,
+    )
+    if monthly is None:
+        raise HTTPException(status_code=404, detail="The requested date is outside the installed panel coverage.")
+
+    filename = monthly.get("file")
+    if not isinstance(filename, str) or Path(filename).name != filename:
+        raise HTTPException(status_code=503, detail="The panel manifest contains an invalid monthly filename.")
+    panel_path = SPATIAL_DATA_DIR / "model_dataset" / filename
+    if not panel_path.is_file():
+        raise HTTPException(status_code=503, detail="The monthly spatial panel file listed in the manifest is missing.")
+
+    try:
+        import pyarrow.parquet as pq
+
+        table = pq.read_table(
+            panel_path,
+            filters=[("grid_id", "=", grid_id), ("date", "=", selected_date)],
+        )
+        rows = table.to_pylist()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not read the daily grid panel: {exc}")
+
+    if not rows:
+        raise HTTPException(status_code=404, detail="No daily panel row exists for this grid cell and date.")
+
+    return {
+        "status": "available",
+        "grid_id": grid_id,
+        "date": selected_date,
+        "record": rows[0],
+        "semantics": {
+            "firms_hotspot_count": "VIIRS thermal-anomaly detections; zero only when firms_covered is true; not confirmed fires",
+            "firms_covered": "Whether FIRMS metadata confirms coverage for this date",
+            "t2m_00_utc_c": "2 m air-temperature snapshot at 00:00 UTC (degC)",
+            "t2m_12_utc_c": "2 m air-temperature snapshot at 12:00 UTC (degC)",
+            "tp_daily_mm": "24-hour precipitation accumulation assigned to this UTC date (mm)",
+            "swvl1_00_utc": "Top-layer volumetric soil-water snapshot at 00:00 UTC (m3 m-3)",
+            "swvl1_12_utc": "Top-layer volumetric soil-water snapshot at 12:00 UTC (m3 m-3)",
+        },
+        "source_notes": {
+            "era5land": "Values are sampled from mapped native ERA5-Land cells; the 5 km target grid does not increase native source resolution.",
+            "peatland": "Harmonized SimU attributes are area-weighted inputs, not per-cell field measurements.",
+            "worldcover": "ESA WorldCover 2021 class fractions use approximate sampled pixels; they are static, not daily observations.",
+        },
+    }
