@@ -1,0 +1,70 @@
+# Installing the spatial runtime artifact
+
+The current spatial API reads only two parts of the generated artifact:
+
+- `indonesia_grid_5km.gpkg` for map geometry.
+- `model_dataset/` (manifest plus 24 monthly Parquet files) for selected-cell daily details.
+
+The full research artifact also contains large intermediate ERA5-Land and static-feature files. Those intermediates are not needed by the current read-only API endpoints, so the runtime path can point directly at the extracted artifact directory without copying the data into the Git repository.
+
+## 1. Download and extract
+
+Download `karhutlaguard-spatial-dataset-4` from the [Spatial data pipeline #4](https://github.com/Muhammad-Rafif-Irfan/KarhutlaGuard/actions/runs/51713240939), then extract it to a persistent volume or disk attached to the backend runtime.
+
+For example:
+
+```bash
+mkdir -p /mnt/karhutlaguard-spatial
+unzip karhutlaguard-spatial-dataset-4.zip -d /mnt/karhutlaguard-spatial
+```
+
+The artifact upload strips the common `data/processed` path prefix, so the extracted directory should contain `indonesia_grid_5km.gpkg` and `model_dataset/manifest.json` at its root. The validator also accepts a nested `data/processed` directory.
+
+The artifact is about 6.95 GB before extraction. Ensure the persistent volume has enough free space for the extracted GeoPackage and all monthly Parquet files. Do not commit these generated files to Git.
+
+## 2. Validate the extracted artifact
+
+From the repository root:
+
+```bash
+python backend/scripts/validate_spatial_runtime.py \
+  --source /mnt/karhutlaguard-spatial
+```
+
+The validator checks the exact 2024-01-01 through 2025-12-31 date range, all 24 monthly manifest entries, the existence of every monthly Parquet file, the GeoPackage, and both static feature flags. It exits non-zero if any required component is absent or unsafe.
+
+## 3. Configure the backend runtime
+
+Set this environment variable in the backend service:
+
+```text
+KARHUTLAGUARD_SPATIAL_DATA_DIR=/mnt/karhutlaguard-spatial
+```
+
+The volume must be persistent and mounted at the same path whenever the service starts. The backend already includes GeoPandas and PyArrow in `backend/requirements.txt`.
+
+Then restart the API and verify:
+
+```bash
+curl http://localhost:8000/api/spatial/readiness
+curl "http://localhost:8000/api/spatial/grid?bbox=100.35,-0.65,101.65,0.75&limit=1000"
+```
+
+For one returned `grid_id`, test its daily record:
+
+```bash
+curl "http://localhost:8000/api/spatial/cell/GRID_ID?date=2025-12-30"
+```
+
+The grid endpoint requires a WGS84 bounding box and limits responses to 5,000 features. The cell endpoint returns one grid/date record; it does not return a fire-confirmation label.
+
+## Data-quality caveats
+
+- ERA5-Land precipitation for 2025-12-31 remains missing because the 2026-01 source month is not yet in the acquired archive; the feature builder intentionally does not impute it.
+- FIRMS counts are VIIRS thermal-anomaly detections, not confirmed fires. Zero is meaningful only on dates marked covered by FIRMS metadata.
+- ERA5-Land values are mapped from native source cells. The 5 km target grid does not create 5 km meteorological observations.
+- Peatland attributes are area-weighted harmonized SimU inputs; WorldCover fractions are sampled static 2021 covariates.
+
+## Deployment note
+
+No hosting provider or persistent-volume configuration is defined in this repository at this stage. The commands above prepare and validate the runtime data directory, but the hosting service still needs a persistent disk/volume mounted at the configured path. A GitHub Actions artifact is not automatically mounted into a deployed API container.
