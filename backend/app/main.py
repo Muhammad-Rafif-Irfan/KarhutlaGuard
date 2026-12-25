@@ -542,16 +542,28 @@ def spatial_cell_detail(grid_id: str, date: str | None = None):
     except (OSError, json.JSONDecodeError):
         raise HTTPException(status_code=503, detail="The daily spatial panel manifest is unreadable.")
 
-    date_range = manifest.get("date_range") or []
+    date_range = manifest.get("date_range")
+    if not isinstance(date_range, list) or len(date_range) != 2:
+        raise HTTPException(status_code=503, detail="The panel manifest has no valid date range.")
+    try:
+        panel_start = date_type.fromisoformat(date_range[0])
+        panel_end = date_type.fromisoformat(date_range[1])
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="The panel manifest has an invalid date range.")
+    if panel_start > panel_end:
+        raise HTTPException(status_code=503, detail="The panel manifest date range is reversed.")
+
     if date is None:
-        if len(date_range) != 2:
-            raise HTTPException(status_code=503, detail="The panel manifest has no valid date range.")
-        selected_date = date_range[1]
+        selected_date = panel_end.isoformat()
     else:
         try:
             selected_date = date_type.fromisoformat(date).isoformat()
         except ValueError:
             raise HTTPException(status_code=422, detail="date must use YYYY-MM-DD format.")
+
+    requested_day = date_type.fromisoformat(selected_date)
+    if not panel_start <= requested_day <= panel_end:
+        raise HTTPException(status_code=404, detail="The requested date is outside the installed panel coverage.")
 
     monthly = next(
         (item for item in manifest.get("monthly_outputs", [])

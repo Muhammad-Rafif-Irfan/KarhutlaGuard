@@ -362,6 +362,33 @@ def test_spatial_cell_detail_validates_date_and_panel_coverage(monkeypatch, tmp_
     assert client.get("/api/spatial/cell/g5k_1_2", params={"date": "2024-02-01"}).status_code == 404
 
 
+def test_spatial_cell_detail_rejects_dates_outside_manifest_range(monkeypatch, tmp_path):
+    import json
+    import pandas as pd
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-15", "2024-01-31"],
+        "monthly_outputs": [{"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}],
+    }), encoding="utf-8")
+    pd.DataFrame([{
+        "grid_id": "g5k_1_2",
+        "date": "2024-01-01",
+        "firms_hotspot_count": 2,
+        "firms_covered": True,
+    }]).to_parquet(model_dir / "karhutlaguard_grid_daily_2024-01.parquet", index=False)
+
+    response = client.get(
+        "/api/spatial/cell/g5k_1_2",
+        params={"date": "2024-01-01"},
+    )
+    assert response.status_code == 404
+    assert "outside" in response.json()["detail"].lower()
+
+
 def test_spatial_readiness_reports_grid_layer_without_daily_panel(monkeypatch, tmp_path):
     import app.main as api
 
