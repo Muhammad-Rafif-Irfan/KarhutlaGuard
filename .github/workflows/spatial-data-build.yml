@@ -9,6 +9,10 @@ on:
       - data/processed/build_worldcover_grid_features.py
       - data/processed/build_era5land_grid_mapping.py
       - data/processed/tests/test_era5land_grid_mapping.py
+      - ML/CRC/generate_spatial_forecast.py
+      - ML/CRC/inference.py
+      - ML/CRC/prepare_spatial_dataset.py
+      - ML/CRC/requirements.txt
   workflow_dispatch:
     inputs:
       start_month:
@@ -35,8 +39,8 @@ on:
 permissions:
   contents: read
 
-# Push-triggered validation runs a one-month pilot with both static feature builders enabled.
-# Full-period processing remains available through workflow_dispatch after the workflow is on the default branch.
+# Push-triggered and full-period manual builds assemble the complete 2024–2025 panel.
+# Partial manual builds remain available for preprocessing work, without publishing a forecast snapshot.
 env:
   START_MONTH: ${{ inputs.start_month || '2024-01' }}
   END_MONTH: ${{ inputs.end_month || '2025-12' }}
@@ -47,7 +51,7 @@ jobs:
   prepare-grid-firms:
     name: "Phase 1 — target grid and FIRMS"
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Checkout source data and pipeline
         uses: actions/checkout@v4
@@ -268,6 +272,18 @@ jobs:
 
       - name: Validate assembled dataset
         run: python -m pytest data/processed/tests -q
+
+      - name: Install CRC Sparse forecast dependencies
+        if: ${{ env.START_MONTH == '2024-01' && env.END_MONTH == '2025-12' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
+        run: python -m pip install -r ML/CRC/requirements.txt
+
+      - name: Generate bounded Riau CRC Sparse forecast snapshot
+        if: ${{ env.START_MONTH == '2024-01' && env.END_MONTH == '2025-12' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
+        run: |
+          python -m ML.CRC.generate_spatial_forecast \\
+            --spatial-data-dir data/processed \\
+            --bbox 100.2 -0.7 102.0 1.5 \\
+            --max-grids 150
 
       - name: Upload complete spatial dataset and provenance
         uses: actions/upload-artifact@v4

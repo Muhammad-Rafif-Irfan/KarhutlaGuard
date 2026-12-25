@@ -75,7 +75,7 @@ python -m ML.CRC.generate_spatial_forecast \
   --max-grids 150
 ```
 
-The command selects eligible grid cells with complete contiguous history, fits the frozen CRC Sparse horizon configurations, evaluates a chronological holdout against persistence, and writes:
+The full 2024–2025 spatial-data workflow now runs this generator automatically after assembling the panel and includes `forecasts/latest.json` in the same downloadable dataset artifact. The command below is retained for regenerating the snapshot locally. It selects eligible grid cells with complete contiguous history, fits the frozen CRC Sparse horizon configurations, evaluates a chronological holdout against persistence, and writes:
 
 `runtime/spatial/forecasts/latest.json`
 
@@ -83,4 +83,4 @@ Install the generator dependencies first with `pip install -r ML/CRC/requirement
 
 Open the Forest Fire Map page, zoom to the selected area, then enable **Forecast overlay** and choose T+1, T+3, or T+7. The Forecasting page shows snapshot coverage and retrospective holdout metrics.
 
-The snapshot is explicitly labeled **research preview / not operational**. It covers only the selected bbox and eligible cells; cells without a prediction are unknown, not zero. FIRMS targets are satellite thermal-anomaly detections, not confirmed fires. Do not use the preview for emergency response or operational decisions.
+The snapshot is explicitly labeled **research preview / not operational**. The current source panel ends on 2025-12-31, so this is a historical research preview until newer FIRMS and ERA5-Land inputs are acquired and processed. It covers only the selected bbox and eligible cells; cells without a prediction are unknown, not zero. FIRMS targets are satellite thermal-anomaly detections, not confirmed fires. Do not use the preview for emergency response or operational decisions.
