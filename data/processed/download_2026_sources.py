@@ -12,7 +12,10 @@ from io import BytesIO
 from pathlib import Path
 import json
 import os
+import shutil
+import tempfile
 import time
+import zipfile
 
 import pandas as pd
 import requests
@@ -22,6 +25,66 @@ from urllib3.util.retry import Retry
 FIRMS_API = "https://firms.modaps.eosdis.nasa.gov/api"
 FIRMS_AREA = "93,-12,142,7"  # west,south,east,north; Indonesia plus a small margin
 ERA5_AREA = [7, 93, -12, 142]  # north,west,south,east (CDS convention)
+
+
+def normalise_cds_netcdf(path: Path) -> None:
+    """Convert CDS ZIP responses containing split NetCDF parts into one NetCDF.
+
+    CDS may package a monthly request as a ZIP with multiple NetCDF members
+    (for example, soil water in one member and temperature/precipitation in
+    another). The rest of the pipeline expects one readable NetCDF per month.
+    """
+    import xarray as xr
+
+    if zipfile.is_zipfile(path):
+        with tempfile.TemporaryDirectory(prefix="karhutlaguard-era5-") as tmp:
+            tmp_dir = Path(tmp)
+            with zipfile.ZipFile(path) as archive:
+                members = [
+                    name for name in archive.namelist()
+                    if name.lower().endswith((".nc", ".nc4"))
+                ]
+                if not members:
+                    raise RuntimeError(
+                        f"CDS response for {path.name} is a ZIP without NetCDF members."
+                    )
+                extracted = []
+                for index, member in enumerate(members):
+                    # Use generated local names; do not trust archive paths.
+                    member_path = tmp_dir / f"part_{index}.nc"
+                    with archive.open(member) as src, member_path.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    extracted.append(member_path)
+
+            datasets = []
+            try:
+                datasets = [xr.open_dataset(member) for member in extracted]
+                combined = xr.merge(
+                    datasets,
+                    compat="no_conflicts",
+                    join="exact",
+                    combine_attrs="override",
+                )
+                normalised = tmp_dir / "normalised.nc"
+                combined.to_netcdf(normalised, engine="netcdf4")
+                combined.close()
+            finally:
+                for dataset in datasets:
+                    dataset.close()
+            shutil.copyfile(normalised, path)
+
+    # Validate both the file format and the variables needed downstream.
+    try:
+        with xr.open_dataset(path) as dataset:
+            missing = {"t2m", "tp", "swvl1"} - set(dataset.data_vars)
+            if missing:
+                raise ValueError(f"missing variables: {sorted(missing)}")
+            if not ({"valid_time", "time"} & set(dataset.coords)):
+                raise ValueError("missing valid_time/time coordinate")
+    except Exception as exc:
+        raise RuntimeError(
+            f"ERA5-Land response for {path.name} is not a usable NetCDF file: {exc}"
+        ) from None
 FIRMS_SOURCES = ("VIIRS_NOAA20_SP", "VIIRS_NOAA20_NRT")
 
 
@@ -199,6 +262,7 @@ def download_era5(start: date, end: date, output_dir: Path, token: str) -> dict:
             ) from None
         if not temporary.exists() or temporary.stat().st_size < 1024:
             raise RuntimeError(f"ERA5-Land returned an empty or invalid file for {period}.")
+        normalise_cds_netcdf(temporary)
         temporary.replace(target)
         files.append({
             "month": str(period), "file": target.name,
