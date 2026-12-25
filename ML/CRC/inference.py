@@ -112,8 +112,11 @@ def evaluate_holdout(frame: pd.DataFrame, models):
         for grid_id, group in data.groupby("grid_id", sort=False):
             vals = _log1p_count_and_hydro(group[cols].to_numpy(float), cols)
             scaled = _scale(vals, model["lo"], model["hi"])
+            config = model["config"]
             emitted, _ = crc_stateful_features(
-                np.vstack([scaled, scaled[-1]]), model["units"], model["seed"], True
+                np.vstack([scaled, scaled[-1]]), units=model["units"], seed=model["seed"], sparse=True,
+                density=config["density"], spectral_radius=config["spectral_radius"],
+                input_scale=config["input_scale"], leak_rate=config["leak_rate"],
             )
             for t in range(1, len(group) - h):
                 target_i = t + h
