@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import tempfile
 import zipfile
+import shutil
 
 import httpx
 
@@ -120,8 +121,8 @@ def main() -> None:
         forecast_target = forecasts_dir / "latest.json"
         grid_staged = args.output_dir / ".indonesia_grid_5km.gpkg.tmp"
         forecast_staged = forecasts_dir / ".latest.json.tmp"
-        grid_staged.write_bytes(grid_tmp.read_bytes())
-        forecast_staged.write_bytes(forecast_tmp.read_bytes())
+        shutil.copyfile(grid_tmp, grid_staged)
+        shutil.copyfile(forecast_tmp, forecast_staged)
         os.replace(grid_staged, grid_target)
         os.replace(forecast_staged, forecast_target)
 
