@@ -379,8 +379,11 @@ def forecast_grid(
                 "target_date", "horizon", "hotspot_count_prediction",
             ) if column in joined.columns
         ]
-        longitude = joined["centroid_lon"] if "centroid_lon" in joined else joined.geometry.centroid.x
-        latitude = joined["centroid_lat"] if "centroid_lat" in joined else joined.geometry.centroid.y
+        if "centroid_lon" in joined and "centroid_lat" in joined:
+            longitude, latitude = joined["centroid_lon"], joined["centroid_lat"]
+        else:
+            projected_centroids = joined.to_crs(joined.estimate_utm_crs()).geometry.centroid.to_crs("EPSG:4326")
+            longitude, latitude = projected_centroids.x, projected_centroids.y
         points = gpd.GeoDataFrame(
             joined[properties].copy(),
             geometry=gpd.points_from_xy(longitude, latitude),
