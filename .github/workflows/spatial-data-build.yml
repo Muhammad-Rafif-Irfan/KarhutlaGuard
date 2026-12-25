@@ -343,8 +343,8 @@ jobs:
       - name: Generate national forecast snapshot from eligible grid cells
         if: ${{ env.START_MONTH == '2024-01' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
         run: |
-          python -m ML.CRC.generate_spatial_forecast \\
-            --spatial-data-dir data/processed \\
+          python -m ML.CRC.generate_spatial_forecast \
+            --spatial-data-dir data/processed \
             --max-grids 1200
 
       - name: Upload complete spatial dataset and provenance
