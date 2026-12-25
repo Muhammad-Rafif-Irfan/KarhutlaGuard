@@ -87,6 +87,7 @@ def test_reports_incomplete_observations_separately_from_short_history():
     panel.loc[panel.grid_id == "g2", "firms_covered"] = False
     eligible_grid = panel.loc[panel.grid_id == "g2"].copy()
     eligible_grid["grid_id"] = "g3"
+    eligible_grid["firms_covered"] = True
     panel = pd.concat([panel, eligible_grid], ignore_index=True)
     _, report = prepare_crc_frame(panel, min_segment_days=12)
 
