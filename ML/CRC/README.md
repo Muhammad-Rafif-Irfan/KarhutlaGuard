@@ -41,6 +41,22 @@ chronological holdout evaluation must be completed before any horizon is
 marked supported or operational.
 
 
+## Forecast experiment from the standalone 2026 spatial artifact
+
+The 2026 extension artifact is intentionally independent of the 2024–2025 baseline. Do not concatenate the two periods or rebuild the baseline as part of this experiment. The standalone artifact contains the 5 km target grid and 12 monthly grid-daily Parquet panels; peatland and WorldCover static features are not included.
+
+Run the dedicated GitHub Actions workflow from branch `feature/spatial-grid-5km`:
+
+- Workflow: `.github/workflows/spatial-forecast-2026.yml`
+- Source artifact run ID: `51827078143` (or another successful 2026 extension run)
+- Candidate sample: 1,200 nationally stratified grid cells
+- Minimum continuous complete segment: 30 days
+- Chronological training fraction: 0.8; remaining dates form the holdout
+
+The workflow validates the standalone calendar-year manifest, prepares only eligible grid cells, and evaluates CRC Sparse at T+1, T+3, and T+7 against persistence. It uploads `karhutlaguard-forecast-2026`, including the research-preview snapshot and prepared dataset with its eligibility report.
+
+FIRMS uncovered dates and incomplete ERA5-Land daily features are excluded from eligible segments, never imputed as zero. The resulting experiment is a single-year retrospective holdout, not evidence of multi-year generalization or operational forecasting. The snapshot remains `research_preview` and `operational=false`.
+
 ### Benchmark final dengan hyperparameter terbaik
 
 Workflow membekukan konfigurasi terbaik dari artifact validasi-only pada run 51547455574 (https://github.com/Muhammad-Rafif-Irfan/KarhutlaGuard/actions/runs/51547455574). Model yang dibandingkan hanya **CRC Sparse, RNN, dan LSTM**; GRU dan baseline lain tidak masuk ke dua benchmark ini.
