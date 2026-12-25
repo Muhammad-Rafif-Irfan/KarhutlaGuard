@@ -39,7 +39,7 @@ permissions:
 # Full-period processing remains available through workflow_dispatch after the workflow is on the default branch.
 env:
   START_MONTH: ${{ inputs.start_month || '2024-01' }}
-  END_MONTH: ${{ inputs.end_month || '2024-01' }}
+  END_MONTH: ${{ inputs.end_month || '2025-12' }}
   INCLUDE_PEAT: ${{ github.event_name == 'push' || inputs.include_peat == true }}
   INCLUDE_WORLDCOVER: ${{ github.event_name == 'push' || inputs.include_worldcover == true }}
 
