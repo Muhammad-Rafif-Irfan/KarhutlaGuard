@@ -60,7 +60,7 @@ def test_runtime_validator_rejects_incomplete_date_range(tmp_path):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     manifest["date_range"] = ["2024-01-01", "2025-11-30"]
     path.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(ValueError, match="final day of a calendar month"):
+    with pytest.raises(ValueError, match="Monthly coverage mismatch"):
         validate_runtime_data(tmp_path)
 
 
