@@ -17,8 +17,8 @@ import shutil
 import httpx
 
 API = "https://api.github.com"
-GRID_ARTIFACT = "karhutlaguard-grid-2026"
-FORECAST_ARTIFACT = "karhutlaguard-forecast-2026"
+GRID_ARTIFACT = "karhutlaguard-grid-2026-runtime"
+FORECAST_ARTIFACT = "karhutlaguard-forecast-2026-runtime"
 
 
 def artifact_id(client: httpx.Client, repo: str, run_id: int, name: str) -> int:
