@@ -1,0 +1,100 @@
+name: Spatial forecast 2026 (standalone)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful spatial-data-2026-extension workflow run ID"
+        required: true
+        default: "51827078143"
+        type: string
+      max_grids:
+        description: "Maximum nationally stratified grid cells to evaluate"
+        required: true
+        default: 1200
+        type: number
+      train_fraction:
+        description: "Chronological training fraction (remaining dates are holdout)"
+        required: true
+        default: 0.8
+        type: number
+      min_segment_days:
+        description: "Minimum consecutive complete days required per grid cell"
+        required: true
+        default: 30
+        type: number
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: spatial-forecast-2026-standalone
+  cancel-in-progress: false
+
+jobs:
+  forecast-2026:
+    name: "Validate and forecast standalone 2026 dataset"
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout spatial-grid branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/spatial-grid-5km
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            data/requirements-spatial.txt
+            ML/CRC/requirements.txt
+
+      - name: Install spatial and CRC dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt
+          python -m pip install -r ML/CRC/requirements.txt pytest
+
+      - name: Run standalone validator and CRC adapter tests
+        run: |
+          python -m pytest \
+            backend/tests/test_spatial_runtime_validator.py \
+            ML/CRC/tests/test_spatial_dataset.py -q
+
+      - name: Download standalone 2026 dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: karhutlaguard-spatial-dataset-2026
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: data/processed/2026
+
+      - name: Validate standalone 2026 artifact
+        run: |
+          python backend/scripts/validate_spatial_runtime.py \
+            --source data/processed/2026 \
+            --allow-standalone-year
+
+      - name: Prepare spatial data and evaluate CRC Sparse
+        run: |
+          python -m ML.CRC.generate_spatial_forecast \
+            --spatial-data-dir data/processed/2026 \
+            --max-grids "${{ inputs.max_grids }}" \
+            --train-fraction "${{ inputs.train_fraction }}" \
+            --min-segment-days "${{ inputs.min_segment_days }}" \
+            --allow-standalone-year
+
+      - name: Upload 2026 forecast and evaluation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-forecast-2026
+          path: |
+            data/processed/2026/forecasts/latest.json
+            data/processed/2026/forecasts/crc_daily_demo.parquet
+            data/processed/2026/forecasts/crc_daily_demo.parquet.meta.json
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
