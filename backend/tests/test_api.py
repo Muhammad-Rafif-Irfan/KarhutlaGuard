@@ -131,6 +131,7 @@ def test_forecast_readiness_exposes_generated_snapshot_as_non_operational_previe
         "snapshot_id": "demo-snapshot",
         "created_at": "2026-12-25T00:00:00+00:00",
         "model_version": "crc-sparse-spatial-preview-v1",
+        "horizons": ["T+1", "T+3", "T+7"],
         "generation_mode": "manual_bounded_snapshot",
         "origin_date": "2025-12-30",
         "grid_count": 2,

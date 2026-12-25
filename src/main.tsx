@@ -31,7 +31,7 @@ type SpatialReadiness = {
   expected_months: number; static_features: { peatland: boolean; worldcover: boolean }
   map_layer_available: boolean; message: string; limitations: string[]
 }
-type ForecastReadiness = { status: string; forecast_available: boolean; generation_mode: string; latest_snapshot: null | { id?: string; created_at?: string; model_version?: string }; spatial_validation_complete: boolean; horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]; blockers: string[]; message: string }
+type ForecastReadiness = { status: string; forecast_available: boolean; operational?: boolean; generation_mode: string; latest_snapshot: null | { id?: string; created_at?: string; model_version?: string; origin_date?: string; grid_count?: number; prediction_count?: number }; spatial_validation_complete: boolean; horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]; blockers: string[]; message: string; evaluation?: { horizon: string; n_grid_date_samples: number; n_grid_cells: number; mae: number; rmse: number; persistence_mae: number; persistence_rmse: number; mae_improvement_vs_persistence_pct: number | null }[]; limitations?: string[] }
 type ProvinceBoundary = { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: any } }
 type ProvinceBoundaries = { type: 'FeatureCollection'; features: ProvinceBoundary[] }
 function pointInRing(point: [number, number], ring: number[][]) {
