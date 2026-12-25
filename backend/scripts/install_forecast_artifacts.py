@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Install the minimal 2026 forecast runtime files from GitHub Actions artifacts.
+
+Requires a GitHub token with Actions read access. Only the 5 km GeoPackage and
+precomputed forecast snapshot are installed; no model training is performed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import tempfile
+import zipfile
+
+import httpx
+
+API = "https://api.github.com"
+GRID_ARTIFACT = "karhutlaguard-grid-2026"
+FORECAST_ARTIFACT = "karhutlaguard-forecast-2026"
+
+
+def artifact_id(client: httpx.Client, repo: str, run_id: int, name: str) -> int:
+    response = client.get(f"{API}/repos/{repo}/actions/runs/{run_id}/artifacts")
+    response.raise_for_status()
+    matches = [
+        item for item in response.json().get("artifacts", [])
+        if item.get("name") == name and not item.get("expired", False)
+    ]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Expected one active artifact named {name!r} in run {run_id}; "
+            f"found {len(matches)}."
+        )
+    return int(matches[0]["id"])
+
+
+def download_artifact(client: httpx.Client, repo: str, artifact: int, destination: Path) -> None:
+    url = f"{API}/repos/{repo}/actions/artifacts/{artifact}/zip"
+    with client.stream("GET", url, follow_redirects=True) as response:
+        response.raise_for_status()
+        with destination.open("wb") as handle:
+            for chunk in response.iter_bytes():
+                handle.write(chunk)
+
+
+def extract_unique_member(archive: Path, filename: str, destination: Path) -> None:
+    with zipfile.ZipFile(archive) as bundle:
+        matches = [
+            item for item in bundle.infolist()
+            if not item.is_dir() and Path(item.filename).name == filename
+        ]
+        if len(matches) != 1:
+            raise RuntimeError(
+                f"Expected exactly one {filename!r} in artifact; found {len(matches)}."
+            )
+        item = matches[0]
+        if item.file_size <= 0:
+            raise RuntimeError(f"Artifact member {filename!r} is empty.")
+        with bundle.open(item) as source, destination.open("wb") as target:
+            while chunk := source.read(1024 * 1024):
+                target.write(chunk)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", default="Muhammad-Rafif-Irfan/KarhutlaGuard")
+    parser.add_argument("--spatial-run-id", type=int, required=True)
+    parser.add_argument("--forecast-run-id", type=int, required=True)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("data/processed/2026-runtime"),
+        help="Persistent directory used by KARHUTLAGUARD_SPATIAL_DATA_DIR.",
+    )
+    args = parser.parse_args()
+
+    token = os.getenv("KARHUTLAGUARD_GITHUB_TOKEN") or os.getenv("GITHUB_TOKEN")
+    if not token:
+        parser.error("Set KARHUTLAGUARD_GITHUB_TOKEN to a token with Actions read access.")
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "KarhutlaGuard-runtime-installer",
+    }
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    forecasts_dir = args.output_dir / "forecasts"
+    forecasts_dir.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="karhutlaguard-artifacts-") as temp:
+        temp_dir = Path(temp)
+        grid_zip = temp_dir / "grid.zip"
+        forecast_zip = temp_dir / "forecast.zip"
+        grid_tmp = temp_dir / "indonesia_grid_5km.gpkg"
+        forecast_tmp = temp_dir / "latest.json"
+
+        with httpx.Client(headers=headers, timeout=httpx.Timeout(120.0, connect=30.0)) as client:
+            grid_id = artifact_id(client, args.repo, args.spatial_run_id, GRID_ARTIFACT)
+            forecast_id = artifact_id(client, args.repo, args.forecast_run_id, FORECAST_ARTIFACT)
+            print(f"Downloading {GRID_ARTIFACT} (artifact {grid_id})")
+            download_artifact(client, args.repo, grid_id, grid_zip)
+            print(f"Downloading {FORECAST_ARTIFACT} (artifact {forecast_id})")
+            download_artifact(client, args.repo, forecast_id, forecast_zip)
+
+        extract_unique_member(grid_zip, "indonesia_grid_5km.gpkg", grid_tmp)
+        extract_unique_member(forecast_zip, "latest.json", forecast_tmp)
+
+        snapshot = json.loads(forecast_tmp.read_text(encoding="utf-8"))
+        required = {"schema_version", "snapshot_id", "model_version", "predictions", "horizons"}
+        if not isinstance(snapshot, dict) or not required.issubset(snapshot):
+            raise RuntimeError("The downloaded forecast snapshot has an invalid schema.")
+        if snapshot["schema_version"] != 1 or not isinstance(snapshot["predictions"], list):
+            raise RuntimeError("The downloaded forecast snapshot uses an unsupported schema.")
+        if not snapshot["predictions"]:
+            raise RuntimeError("The downloaded forecast snapshot contains no predictions.")
+
+        grid_target = args.output_dir / "indonesia_grid_5km.gpkg"
+        forecast_target = forecasts_dir / "latest.json"
+        grid_staged = args.output_dir / ".indonesia_grid_5km.gpkg.tmp"
+        forecast_staged = forecasts_dir / ".latest.json.tmp"
+        grid_staged.write_bytes(grid_tmp.read_bytes())
+        forecast_staged.write_bytes(forecast_tmp.read_bytes())
+        os.replace(grid_staged, grid_target)
+        os.replace(forecast_staged, forecast_target)
+
+    print(json.dumps({
+        "status": "installed_research_preview",
+        "output_dir": str(args.output_dir.resolve()),
+        "grid_file": str((args.output_dir / "indonesia_grid_5km.gpkg").resolve()),
+        "forecast_file": str((args.output_dir / "forecasts" / "latest.json").resolve()),
+        "origin_date": snapshot.get("origin_date"),
+        "grid_count": snapshot.get("grid_count"),
+        "prediction_count": snapshot.get("prediction_count"),
+        "operational": False,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
