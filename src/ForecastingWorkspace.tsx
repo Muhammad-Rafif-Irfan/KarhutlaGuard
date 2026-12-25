@@ -1,0 +1,264 @@
+import React from 'react'
+import maplibregl from 'maplibre-gl'
+
+type ForecastHorizon = 'T+1' | 'T+3' | 'T+7'
+type ForecastFeature = {
+  type: 'Feature'
+  geometry: { type: 'Point'; coordinates: [number, number] }
+  properties: {
+    grid_id?: string
+    origin_date?: string
+    target_date?: string
+    horizon?: ForecastHorizon
+    hotspot_count_prediction?: number
+  }
+}
+type ForecastGrid = {
+  type: 'FeatureCollection'
+  status: string
+  operational: boolean
+  snapshot_id: string
+  model_version: string
+  horizon: ForecastHorizon
+  origin_date: string | null
+  feature_count: number
+  truncated: boolean
+  features: ForecastFeature[]
+}
+type ForecastReadiness = {
+  status: string
+  forecast_available: boolean
+  operational?: boolean
+  generation_mode: string
+  latest_snapshot: null | { id?: string; created_at?: string; model_version?: string; origin_date?: string; grid_count?: number; prediction_count?: number }
+  spatial_validation_complete: boolean
+  horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]
+  blockers: string[]
+  message: string
+  evaluation?: { horizon: string; n_grid_date_samples: number; n_grid_cells: number; mae: number; rmse: number; persistence_mae: number; persistence_rmse: number; mae_improvement_vs_persistence_pct: number | null }[]
+  limitations?: string[]
+}
+
+type Props = {
+  readiness: ForecastReadiness | null
+  loading: boolean
+  error: string
+  onRetry: () => void
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] as ForecastFeature[] }
+
+export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Props) {
+  const [horizon, setHorizon] = React.useState<ForecastHorizon>('T+1')
+  const [grid, setGrid] = React.useState<ForecastGrid | null>(null)
+  const [gridLoading, setGridLoading] = React.useState(false)
+  const [gridError, setGridError] = React.useState('')
+  const mapNode = React.useRef<HTMLDivElement>(null)
+  const mapRef = React.useRef<maplibregl.Map | null>(null)
+  const [mapReady, setMapReady] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!mapNode.current || mapRef.current) return
+    const fallbackStyle: maplibregl.StyleSpecification = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e8efe9' } }],
+    }
+    const map = new maplibregl.Map({
+      container: mapNode.current,
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [117, -2],
+      zoom: 3.1,
+    })
+    mapRef.current = map
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    let fallbackApplied = false
+    map.on('error', () => {
+      if (!fallbackApplied) {
+        fallbackApplied = true
+        map.setStyle(fallbackStyle)
+      }
+    })
+    map.on('load', () => {
+      if (!map.getSource('forecast-results')) {
+        map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
+        map.addLayer({
+          id: 'forecast-results-circles',
+          type: 'circle',
+          source: 'forecast-results',
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 8],
+            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#dce8dc', 1, '#e9c46a', 5, '#e58b4a', 20, '#b84432'],
+            'circle-opacity': 0.9,
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 1,
+          },
+        })
+      }
+      setMapReady(true)
+    })
+    map.on('click', 'forecast-results-circles', event => {
+      const feature = event.features?.[0]
+      if (!feature?.properties) return
+      const properties = feature.properties
+      const count = Number(properties.hotspot_count_prediction)
+      new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
+        .setLngLat(event.lngLat)
+        .setText(`${String(properties.grid_id || 'Grid cell')} · ${Number.isFinite(count) ? count.toFixed(3) : '—'} estimated detections · ${String(properties.target_date || '')}`)
+        .addTo(map)
+    })
+    map.on('mouseenter', 'forecast-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
+    map.on('mouseleave', 'forecast-results-circles', () => { map.getCanvas().style.cursor = '' })
+    return () => {
+      map.remove()
+      mapRef.current = null
+      setMapReady(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (!mapReady || !grid) return
+    const source = mapRef.current?.getSource('forecast-results') as maplibregl.GeoJSONSource | undefined
+    source?.setData(grid as unknown as Parameters<maplibregl.GeoJSONSource['setData']>[0])
+  }, [grid, mapReady])
+
+  const runForecast = async () => {
+    setGridLoading(true)
+    setGridError('')
+    setGrid(null)
+    try {
+      const params = new URLSearchParams({
+        bbox: '94,-11,142,6',
+        horizon,
+        limit: '5000',
+      })
+      const response = await fetch(`${API_BASE}/api/forecast/grid?${params.toString()}`)
+      if (!response.ok) {
+        const detail = response.status === 404
+          ? 'Snapshot forecast belum tersedia pada runtime API.'
+          : response.status === 503
+            ? 'Artifact forecast atau grid belum dipasang pada runtime API.'
+            : `Forecast API mengembalikan HTTP ${response.status}.`
+        throw new Error(detail)
+      }
+      const payload = await response.json() as ForecastGrid
+      if (!payload.features?.length) throw new Error('Tidak ada grid eligible pada horizon ini. Grid yang tidak tercakup tetap dianggap unknown, bukan nol.')
+      setGrid(payload)
+      if (payload.features.length) {
+        const bounds = new maplibregl.LngLatBounds()
+        payload.features.forEach(feature => bounds.extend(feature.geometry.coordinates))
+        if (mapRef.current && !bounds.isEmpty()) mapRef.current.fitBounds(bounds, { padding: 42, maxZoom: 5.5, duration: 650 })
+      }
+    } catch (cause) {
+      setGridError(cause instanceof Error ? cause.message : 'Tidak dapat memuat hasil forecast.')
+    } finally {
+      setGridLoading(false)
+    }
+  }
+
+  const topAreas = React.useMemo(() => [...(grid?.features || [])].sort(
+    (a, b) => (b.properties.hotspot_count_prediction ?? 0) - (a.properties.hotspot_count_prediction ?? 0),
+  ).slice(0, 12), [grid])
+
+  return <>
+    <div className="page-heading">
+      <div>
+        <div className="eyebrow">CRC SPARSE <span>•</span> SPATIAL FORECAST</div>
+        <h1>Forecasting</h1>
+        <p>Jelajahi estimasi deteksi hotspot pada grid 5 km yang memenuhi kriteria kelengkapan data.</p>
+      </div>
+      <span className="unavailable-pill">RESEARCH PREVIEW ONLY</span>
+    </div>
+
+    <section className="panel forecast-intro">
+      <div className="forecast-symbol">⌁</div>
+      <div>
+        <h2>{loading ? 'Memeriksa snapshot forecast…' : error ? 'Status forecast tidak tersedia' : readiness?.forecast_available ? 'Snapshot forecast tersedia' : 'Snapshot forecast belum tersedia'}</h2>
+        <p>{readiness?.message || 'Readiness endpoint belum mengembalikan status snapshot.'}</p>
+      </div>
+      <span className="unavailable-pill">{loading ? 'CHECKING' : readiness?.status?.toUpperCase() || 'PENDING'}</span>
+    </section>
+    {error && <section className="panel catalog-error forecast-error"><span>{error}</span><button onClick={onRetry}>Retry</button></section>}
+
+    <div className="horizon-grid">
+      {(readiness?.horizons || ['T+1', 'T+3', 'T+7'].map(value => ({ horizon: value, status: 'pending', supported: false, snapshot_available: false }))).map(item => (
+        <div key={item.horizon} className="panel horizon">
+          <span className="horizon-label">FORECAST HORIZON</span>
+          <b>{item.horizon}</b>
+          <span className="pending-label">◷ &nbsp; {item.status}</span>
+          <small>{item.supported && item.snapshot_available ? 'Research preview available' : 'Pending · no snapshot'}</small>
+        </div>
+      ))}
+    </div>
+
+    <section className="panel forecast-run-panel">
+      <div className="forecast-run-head">
+        <div>
+          <h2>Jalankan tampilan forecast</h2>
+          <p>Memuat snapshot CRC Sparse yang sudah dihasilkan oleh workflow; tidak menjalankan training ulang di API.</p>
+        </div>
+        <span className="source-status">PRECOMPUTED SNAPSHOT</span>
+      </div>
+      <div className="forecast-controls">
+        <label>Horizon
+          <select value={horizon} onChange={event => { setHorizon(event.target.value as ForecastHorizon); setGrid(null); setGridError('') }}>
+            <option value="T+1">T+1 · 1 hari</option>
+            <option value="T+3">T+3 · 3 hari</option>
+            <option value="T+7">T+7 · 7 hari</option>
+          </select>
+        </label>
+        <button type="button" className="forecast-run-button" onClick={runForecast} disabled={!readiness?.forecast_available || gridLoading}>
+          {gridLoading ? 'Memuat forecast…' : 'Run Forecast'}
+        </button>
+        {grid && <span className="forecast-result-meta">{grid.feature_count.toLocaleString()} grid · {grid.horizon} · origin {grid.origin_date || '—'}</span>}
+      </div>
+      {gridError && <div className="catalog-message catalog-error">{gridError}</div>}
+      {!readiness?.forecast_available && <div className="catalog-footnote">Snapshot belum terpasang pada runtime API. Artifact GitHub Actions tidak otomatis tersedia untuk backend.</div>}
+    </section>
+
+    <section className="forecast-workspace-grid">
+      <div className="panel forecast-map-panel">
+        <div className="panel-head">
+          <div><h2>Peta estimasi hotspot</h2><p>Titik menunjukkan centroid grid 5 km; warna menunjukkan estimasi jumlah deteksi FIRMS.</p></div>
+          <span className="source-status">{grid ? grid.horizon : 'BELUM DIMUAT'}</span>
+        </div>
+        <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
+        <div className="map-legend"><i className="forecast-legend" /> Estimasi rendah → tinggi <span className="forecast-map-count">{grid?.feature_count ?? 0} grid</span></div>
+        <div className="catalog-footnote">Hanya grid yang lolos pemeriksaan kelengkapan data ditampilkan. Area tanpa titik adalah unknown, bukan nol aktivitas.</div>
+      </div>
+      <aside className="panel forecast-areas-panel">
+        <div className="panel-head"><div><h2>Area dengan estimasi tertinggi</h2><p>Urutan berdasarkan jumlah deteksi yang diprediksi.</p></div></div>
+        {!grid && <div className="catalog-message">Pilih horizon lalu klik Run Forecast untuk memuat hasil.</div>}
+        {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => {
+          const [longitude, latitude] = feature.geometry.coordinates
+          const value = feature.properties.hotspot_count_prediction ?? 0
+          return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}>
+            <span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span>
+            <span className="forecast-area-main"><b>{feature.properties.grid_id || 'Grid cell'}</b><small>{latitude.toFixed(4)}, {longitude.toFixed(4)} · target {feature.properties.target_date || '—'}</small></span>
+            <strong>{value.toFixed(3)}</strong>
+          </button>
+        })}</div>}
+        {grid && <div className="catalog-footnote">Nilai adalah estimasi jumlah deteksi anomali termal VIIRS, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko.</div>}
+      </aside>
+    </section>
+
+    <section className="panel forecast-readiness">
+      <div className="panel-head"><div><h2>Publication readiness</h2><p>Snapshot dan batasan penggunaan saat ini.</p></div><span className="source-status">RESEARCH PREVIEW</span></div>
+      <div className="readiness-row"><span>Snapshot</span><b>{readiness?.latest_snapshot ? `Available · ${(readiness.latest_snapshot.grid_count ?? 0).toLocaleString()} grid cells` : 'Not generated'}</b></div>
+      <div className="readiness-row"><span>Forecast origin</span><b>{readiness?.latest_snapshot?.origin_date || '—'}</b></div>
+      <div className="readiness-row"><span>Spatial validation</span><b>{readiness?.spatial_validation_complete ? 'Complete' : 'Not independently reviewed'}</b></div>
+      <div className="readiness-row"><span>Generation mode</span><b>{readiness?.generation_mode?.replaceAll('_', ' ') || 'National preview'}</b></div>
+      <div className="forecast-blockers"><b>Current blockers</b><ul>{(readiness?.blockers || ['No forecast snapshot is available.']).map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></div>
+    </section>
+
+    {readiness?.evaluation?.length ? <section className="panel forecast-readiness">
+      <div className="panel-head"><div><h2>Chronological holdout evaluation</h2><p>Forecast estimates compared with persistence on eligible grid cells.</p></div><span className="source-status">RETROSPECTIVE</span></div>
+      <div className="table-wrap"><table><thead><tr><th>HORIZON</th><th>GRID CELLS</th><th>CRC MAE</th><th>PERSISTENCE MAE</th><th>MAE IMPROVEMENT</th></tr></thead>
+        <tbody>{readiness.evaluation.map(item => <tr key={item.horizon}><td>{item.horizon}</td><td>{item.n_grid_cells.toLocaleString()}</td><td>{item.mae.toFixed(3)}</td><td>{item.persistence_mae.toFixed(3)}</td><td>{item.mae_improvement_vs_persistence_pct == null ? '—' : `${item.mae_improvement_vs_persistence_pct.toFixed(1)}%`}</td></tr>)}</tbody>
+      </table></div>
+    </section> : null}
+
+    <section className="panel note-panel"><span className="note-icon">ⓘ</span><div><b>Research preview · not operational</b><p>Model menaksir jumlah deteksi anomali termal FIRMS VIIRS. Hasil retrospektif tidak membuktikan kemampuan operasional, mengonfirmasi kebakaran, atau menghasilkan probabilitas kebakaran.</p></div></section>
+  </>
+}
