@@ -30,6 +30,8 @@ def main() -> None:
     parser.add_argument("--train-fraction", type=float, default=0.8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-segment-days", type=int, default=30)
+    parser.add_argument("--allow-standalone-year", action="store_true",
+                        help="Validate one standalone calendar-year dataset without requiring peatland/WorldCover.")
     args = parser.parse_args()
 
     spatial_dir = args.spatial_data_dir.resolve()
@@ -40,10 +42,11 @@ def main() -> None:
     if not manifest_path.is_file() or not grid_path.is_file():
         raise FileNotFoundError("Install the spatial runtime artifact before generating forecasts.")
     validator = repo_root / "backend" / "scripts" / "validate_spatial_runtime.py"
-    subprocess.run(
-        [sys.executable, str(validator), "--source", str(spatial_dir)],
-        cwd=repo_root, check=True,
-    )
+    validation_command = [sys.executable, str(validator), "--source", str(spatial_dir)]
+    if args.allow_standalone_year:
+        validation_command.append("--allow-standalone-year")
+    subprocess.run(validation_command, cwd=repo_root, check=True)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if args.max_grids < 1 or not 0.5 <= args.train_fraction < 1:
         raise ValueError("--max-grids must be positive and --train-fraction must be in [0.5, 1).")
     if args.bbox is not None:
@@ -89,7 +92,16 @@ def main() -> None:
         "status": "research_preview",
         "operational": False,
         "spatial_validation_complete": False,
-        "generation_mode": "national_spatially_stratified_preview",
+        "generation_mode": (
+            "standalone_year_spatial_preview" if args.allow_standalone_year
+            else "national_spatially_stratified_preview"
+        ),
+        "dataset_mode": "standalone_calendar_year" if args.allow_standalone_year else "historical_extended",
+        "dataset_date_range": manifest.get("date_range"),
+        "static_features": {
+            "peatland": bool(manifest.get("peat_features_included")),
+            "worldcover": bool(manifest.get("worldcover_features_included")),
+        },
         "coverage_scope": "Indonesia",
         "origin_date": latest_origin,
         "training_end_date": min(pd.Timestamp(model["train_end_date"]) for model in models.values()).strftime("%Y-%m-%d"),
@@ -104,6 +116,8 @@ def main() -> None:
             "Targets are FIRMS VIIRS thermal-anomaly detections, not confirmed fire labels.",
             "Only data-quality-eligible cells from a nationally distributed candidate sample are included; missing cells are unknown, not zero.",
             "ERA5-Land native resolution is not increased by the 5 km target grid.",
+            "This snapshot uses only the dataset period recorded in dataset_date_range; it is not merged with the 2024–2025 baseline.",
+            "Static peatland and WorldCover covariates are absent when the standalone artifact does not include them.",
             "Holdout metrics are retrospective and do not establish operational skill.",
         ],
         "predictions": [
