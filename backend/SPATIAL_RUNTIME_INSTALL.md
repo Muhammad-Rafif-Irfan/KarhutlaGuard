@@ -141,3 +141,18 @@ curl 'http://localhost:8000/api/forecast/grid?bbox=94,-11,142,6&horizon=T%2B1&li
 ```
 
 The installer validates the artifact names and forecast snapshot schema, stages the files, and replaces the runtime files. The API serves the precomputed research snapshot only; it does not train a model. Keep the token out of the repository and shell history where possible. The runtime directory must persist across backend restarts.
+
+
+## Render deployment (MVP)
+
+The repository includes a Render Blueprint at `render.yaml`. It deploys the API from the `feature/spatial-grid-5km` branch using the root Dockerfile. The container startup script downloads the two published runtime artifacts only when either runtime file is missing, then starts FastAPI on Render's assigned `PORT`.
+
+1. In Render, choose **New → Blueprint** and connect this repository.
+2. Select branch `feature/spatial-grid-5km` and apply the Blueprint from `render.yaml`.
+3. In the created `karhutlaguard-api` service, add the secret environment variable `KARHUTLAGUARD_GITHUB_TOKEN`. Use a GitHub token with read access to Actions artifacts for this repository. Do not put the token in Git.
+4. Wait for the first deploy. The first startup downloads and extracts the 2026 runtime artifacts from publisher run `51867072935`.
+5. Verify `https://YOUR-SERVICE.onrender.com/api/health` and `https://YOUR-SERVICE.onrender.com/api/forecast/readiness`.
+
+This Blueprint uses Render's **Free** instance for an MVP preview. Free services have ephemeral storage and spin down after inactivity, so the startup script re-downloads the small runtime artifacts after a restart/spin-up. This is suitable for a demo, not durable production hosting. For persistent storage, upgrade the service to a paid instance and attach a persistent disk mounted at `/var/data`; the runtime files then remain available across restarts. Render documents that Free web services do not support persistent disks and lose local filesystem changes on restart/redeploy: https://render.com/docs/free and https://render.com/docs/disks.
+
+The frontend is not deployed by this Blueprint yet. Once the API is live, deploy the Vite frontend separately as a Render Static Site and set build-time `VITE_API_BASE_URL` to the API's public URL. Then restrict `KARHUTLAGUARD_CORS_ORIGINS` on the API to the exact frontend URL rather than `*`.
