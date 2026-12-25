@@ -565,11 +565,16 @@ def spatial_cell_detail(grid_id: str, date: str | None = None):
     if not panel_start <= requested_day <= panel_end:
         raise HTTPException(status_code=404, detail="The requested date is outside the installed panel coverage.")
 
-    monthly = next(
-        (item for item in manifest.get("monthly_outputs", [])
-         if isinstance(item, dict) and str(item.get("month", "")) == selected_date[:7]),
-        None,
-    )
+    monthly_outputs = manifest.get("monthly_outputs")
+    if not isinstance(monthly_outputs, list):
+        raise HTTPException(status_code=503, detail="The panel manifest has an invalid monthly_outputs list.")
+    matching_months = [
+        item for item in monthly_outputs
+        if isinstance(item, dict) and item.get("month") == selected_date[:7]
+    ]
+    if len(matching_months) > 1:
+        raise HTTPException(status_code=503, detail="The panel manifest contains duplicate entries for the requested month.")
+    monthly = matching_months[0] if matching_months else None
     if monthly is None:
         raise HTTPException(status_code=404, detail="The requested date is outside the installed panel coverage.")
 

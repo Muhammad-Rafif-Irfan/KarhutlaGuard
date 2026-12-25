@@ -389,6 +389,47 @@ def test_spatial_cell_detail_rejects_dates_outside_manifest_range(monkeypatch, t
     assert "outside" in response.json()["detail"].lower()
 
 
+def test_spatial_cell_detail_rejects_malformed_monthly_outputs_manifest(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": None,
+    }), encoding="utf-8")
+
+    response = client.get(
+        "/api/spatial/cell/g5k_1_2",
+        params={"date": "2024-01-31"},
+    )
+    assert response.status_code == 503
+    assert "monthly_outputs" in response.json()["detail"]
+
+
+def test_spatial_cell_detail_rejects_duplicate_month_manifest_entries(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    entry = {"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": [entry, entry],
+    }), encoding="utf-8")
+
+    response = client.get(
+        "/api/spatial/cell/g5k_1_2",
+        params={"date": "2024-01-31"},
+    )
+    assert response.status_code == 503
+    assert "duplicate" in response.json()["detail"].lower()
+
+
 def test_spatial_readiness_reports_grid_layer_without_daily_panel(monkeypatch, tmp_path):
     import app.main as api
 
