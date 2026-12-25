@@ -8,6 +8,7 @@ on:
       - .github/workflows/spatial-data-build.yml
       - data/processed/build_worldcover_grid_features.py
       - data/processed/build_era5land_grid_mapping.py
+      - data/processed/download_2026_sources.py
       - data/processed/tests/test_era5land_grid_mapping.py
       - ML/CRC/generate_spatial_forecast.py
       - ML/CRC/inference.py
@@ -85,7 +86,7 @@ jobs:
             --out data/processed/indonesia_grid_5km.gpkg
 
       - name: Download 2026 FIRMS and ERA5-Land source data
-        if: ${{ env.INCLUDE_2026_SOURCES == 'true' && env.END_MONTH >= '2026-01' }}
+        if: ${{ env.INCLUDE_2026_SOURCES == 'true' }}
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
@@ -118,7 +119,7 @@ jobs:
           retention-days: 7
 
       - name: Upload 2026 ERA5-Land source files
-        if: ${{ env.INCLUDE_2026_SOURCES == 'true' && env.END_MONTH >= '2026-01' }}
+        if: ${{ env.INCLUDE_2026_SOURCES == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: spatial-era5-2026-raw
@@ -155,7 +156,7 @@ jobs:
           path: data/processed
 
       - name: Download 2026 ERA5-Land source files
-        if: ${{ env.INCLUDE_2026_SOURCES == 'true' && env.END_MONTH >= '2026-01' }}
+        if: ${{ env.INCLUDE_2026_SOURCES == 'true' }}
         uses: actions/download-artifact@v4
         with:
           name: spatial-era5-2026-raw
@@ -169,19 +170,20 @@ jobs:
             --out data/processed/era5land_to_grid_5km.csv
 
       - name: Extract historical ERA5-Land daily features
-        if: ${{ env.START_MONTH < '2026-01' }}
         run: |
-          HIST_END="${{ env.END_MONTH }}"
-          if [[ "$HIST_END" > "2025-12" ]]; then HIST_END="2025-12"; fi
-          python -m data.processed.build_era5land_daily_features \
-            --mapping data/processed/era5land_to_grid_5km.csv \
-            --input-dir data/raw/era5land_history \
-            --out-dir data/processed/era5land_grid_daily \
-            --start-month "${{ env.START_MONTH }}" \
-            --end-month "$HIST_END"
+          if [[ "${{ env.START_MONTH }}" < "2026-01" ]]; then
+            HIST_END="${{ env.END_MONTH }}"
+            if [[ "$HIST_END" > "2025-12" ]]; then HIST_END="2025-12"; fi
+            python -m data.processed.build_era5land_daily_features \
+              --mapping data/processed/era5land_to_grid_5km.csv \
+              --input-dir data/raw/era5land_history \
+              --out-dir data/processed/era5land_grid_daily \
+              --start-month "${{ env.START_MONTH }}" \
+              --end-month "$HIST_END"
+          fi
 
       - name: Map 2026 ERA5-Land cells to the national target grid
-        if: ${{ env.INCLUDE_2026_SOURCES == 'true' && env.END_MONTH >= '2026-01' }}
+        if: ${{ env.INCLUDE_2026_SOURCES == 'true' }}
         run: |
           python -m data.processed.build_era5land_grid_mapping \
             --grid data/processed/indonesia_grid_5km.gpkg \
@@ -189,7 +191,7 @@ jobs:
             --out data/processed/era5land_to_grid_5km_2026.csv
 
       - name: Extract 2026 ERA5-Land daily features
-        if: ${{ env.INCLUDE_2026_SOURCES == 'true' && env.END_MONTH >= '2026-01' }}
+        if: ${{ env.INCLUDE_2026_SOURCES == 'true' }}
         run: |
           ERA5_START="${{ env.START_MONTH }}"
           if [[ "$ERA5_START" < "2026-01" ]]; then ERA5_START="2026-01"; fi
@@ -210,7 +212,7 @@ jobs:
             data/processed/era5land_to_grid_5km_2026.csv
             data/processed/era5land_to_grid_5km_2026.csv.meta.json
             data/processed/era5land_grid_daily/
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 1
           retention-days: 7
 
@@ -335,11 +337,11 @@ jobs:
         run: python -m pytest data/processed/tests -q
 
       - name: Install CRC Sparse forecast dependencies
-        if: ${{ env.START_MONTH == '2024-01' && env.END_MONTH >= '2025-12' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
+        if: ${{ env.START_MONTH == '2024-01' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
         run: python -m pip install -r ML/CRC/requirements.txt
 
       - name: Generate national forecast snapshot from eligible grid cells
-        if: ${{ env.START_MONTH == '2024-01' && env.END_MONTH >= '2025-12' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
+        if: ${{ env.START_MONTH == '2024-01' && env.INCLUDE_PEAT == 'true' && env.INCLUDE_WORLDCOVER == 'true' }}
         run: |
           python -m ML.CRC.generate_spatial_forecast \\
             --spatial-data-dir data/processed \\
