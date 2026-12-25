@@ -110,7 +110,7 @@ def test_forecast_readiness_is_explicitly_unavailable_until_spatial_snapshot_rev
     payload = response.json()
     assert payload["status"] == "pending"
     assert payload["forecast_available"] is False
-    assert payload["generation_mode"] == "manual_bounded_snapshot"
+    assert payload["generation_mode"] == "national_spatially_stratified_preview"
     assert payload["latest_snapshot"] is None
     assert payload["spatial_validation_complete"] is False
     assert [item["horizon"] for item in payload["horizons"]] == ["T+1", "T+3", "T+7"]
