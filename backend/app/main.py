@@ -437,10 +437,13 @@ def spatial_readiness():
             if complete
             else "The spatial panel is incomplete; verify the date range, all 24 monthly files, and static features before model validation."
         ),
+        "data_quality_warnings": [
+            "ERA5-Land precipitation for 2025-12-31 remains missing until the January 2026 source month is acquired.",
+            "FIRMS detections are thermal anomalies, not confirmed fire labels.",
+        ],
         "limitations": [
             "Daily attributes are exposed per selected grid cell when the corresponding monthly panel file is installed.",
             "A 5 km target grid does not imply 5 km native resolution for source datasets.",
-            "FIRMS detections are thermal anomalies, not confirmed fires.",
             "Missing source coverage remains missing; it is not silently imputed as zero.",
         ],
     }
