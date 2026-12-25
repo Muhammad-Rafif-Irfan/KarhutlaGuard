@@ -16,14 +16,14 @@ def test_normalise_cds_zip_with_split_era5_variables(tmp_path):
     }
     soil = xr.Dataset(
         {"swvl1": (("valid_time", "latitude", "longitude"), np.ones((2, 2, 2), dtype="float32"))},
-        coords=coords,
+        coords={**coords, "expver": 1},
     )
     meteo = xr.Dataset(
         {
             "t2m": (("valid_time", "latitude", "longitude"), np.full((2, 2, 2), 300.0, dtype="float32")),
             "tp": (("valid_time", "latitude", "longitude"), np.zeros((2, 2, 2), dtype="float32")),
         },
-        coords=coords,
+        coords={**coords, "expver": 5},
     )
     soil["swvl1"].attrs["units"] = "m3 m-3"
     meteo["t2m"].attrs["units"] = "K"
