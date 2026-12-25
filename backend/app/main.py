@@ -351,7 +351,7 @@ def spatial_readiness():
             "map_layer_available": grid_path.is_file(),
             "message": "The target-grid geometry and daily panel are not installed in this API runtime; install the preprocessing artifact separately.",
             "limitations": [
-                "The January 2024 CI pilot is not a complete historical dataset.",
+                "A GitHub Actions artifact is not automatically installed or mounted in the API runtime.",
                 "A 5 km target grid does not imply 5 km native resolution for source datasets.",
                 "FIRMS detections are thermal anomalies, not confirmed fires.",
             ],
@@ -375,18 +375,45 @@ def spatial_readiness():
             "limitations": [],
         }
 
-    months = [
-        item.get("month")
-        for item in manifest.get("monthly_outputs", [])
-        if isinstance(item, dict) and isinstance(item.get("month"), str)
+    expected_month_list = [
+        f"{year}-{month:02d}"
+        for year in (2024, 2025)
+        for month in range(1, 13)
+    ]
+    monthly_outputs = manifest.get("monthly_outputs", [])
+    if not isinstance(monthly_outputs, list):
+        monthly_outputs = []
+    monthly_files = {}
+    for item in monthly_outputs:
+        if not isinstance(item, dict):
+            continue
+        month = item.get("month")
+        filename = item.get("file")
+        if (
+            isinstance(month, str)
+            and isinstance(filename, str)
+            and Path(filename).name == filename
+            and month not in monthly_files
+        ):
+            monthly_files[month] = filename
+
+    months = sorted(monthly_files)
+    missing_months = [month for month in expected_month_list if month not in monthly_files]
+    missing_monthly_files = [
+        month for month in expected_month_list
+        if month in monthly_files and not (model_dir / monthly_files[month]).is_file()
     ]
     static_features = {
         "peatland": bool(manifest.get("peat_features_included")),
         "worldcover": bool(manifest.get("worldcover_features_included")),
     }
-    expected_months = 24  # 2024-01 through 2025-12, the project's planned study window
+    expected_date_range = ["2024-01-01", "2025-12-31"]
+    date_range_complete = manifest.get("date_range") == expected_date_range
+    expected_months = len(expected_month_list)
     complete = (
-        len(set(months)) >= expected_months
+        not missing_months
+        and not missing_monthly_files
+        and date_range_complete
         and static_features["peatland"]
         and static_features["worldcover"]
     )
@@ -397,14 +424,18 @@ def spatial_readiness():
         "panel_available": True,
         "grid_cells": manifest.get("grid_cells"),
         "date_range": manifest.get("date_range"),
-        "months_available": sorted(set(months)),
+        "expected_date_range": expected_date_range,
+        "date_range_complete": date_range_complete,
+        "months_available": months,
+        "missing_months": missing_months,
+        "missing_monthly_files": missing_monthly_files,
         "expected_months": expected_months,
         "static_features": static_features,
         "map_layer_available": grid_path.is_file(),
         "message": (
             "The complete planned 2024–2025 spatial panel is installed."
             if complete
-            else "A partial spatial panel is installed; complete the 2024–2025 coverage before model validation."
+            else "The spatial panel is incomplete; verify the date range, all 24 monthly files, and static features before model validation."
         ),
         "limitations": [
             "Daily attributes are exposed per selected grid cell when the corresponding monthly panel file is installed.",
