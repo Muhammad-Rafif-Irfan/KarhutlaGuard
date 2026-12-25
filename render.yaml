@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: karhutlaguard-api
+    runtime: docker
+    plan: free
+    branch: feature/spatial-grid-5km
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: KARHUTLAGUARD_SPATIAL_DATA_DIR
+        value: /var/data/karhutlaguard-2026
+      - key: KARHUTLAGUARD_SPATIAL_RUN_ID
+        value: "51867072935"
+      - key: KARHUTLAGUARD_FORECAST_RUN_ID
+        value: "51867072935"
+      - key: KARHUTLAGUARD_GITHUB_TOKEN
+        sync: false
+      - key: KARHUTLAGUARD_CORS_ORIGINS
+        value: "*"
