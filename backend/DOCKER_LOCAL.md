@@ -60,6 +60,27 @@ A healthy API process does not mean the spatial artifact is installed. The readi
 
 - The image contains the API code and small demo/provenance fixtures, not the multi-gigabyte spatial artifact.
 - The spatial artifact is mounted from the host through a persistent directory.
-- The API continues to expose forecasts as unavailable until the separate spatial validation and forecast publication gates are completed.
-- No prediction API contract is introduced by this Docker setup.
+- Forecast snapshots are generated offline and mounted with the spatial artifact; API requests never train a model.
+- Generated outputs are research previews only, not operational or independently approved forecasts.
 - This Compose configuration is for local development and validation; it does not select or configure a production hosting provider.
+
+## 5. Generate the CRC Sparse map-preview snapshot
+
+After the artifact is installed, generate a bounded regional snapshot from the repository root. Example bounds around the Pekanbaru/Riau area:
+
+```bash
+python -m ML.CRC.generate_spatial_forecast \
+  --spatial-data-dir runtime/spatial \
+  --bbox 100.2 -0.7 102.0 1.5 \
+  --max-grids 150
+```
+
+The command selects eligible grid cells with complete contiguous history, fits the frozen CRC Sparse horizon configurations, evaluates a chronological holdout against persistence, and writes:
+
+`runtime/spatial/forecasts/latest.json`
+
+Run the generator in the same Python environment that has the repository's ML dependencies installed. It does not modify the source panel or commit generated forecasts. The mounted API reads the snapshot on the next request; no container rebuild is needed.
+
+Open the Forest Fire Map page, zoom to the selected area, then enable **Forecast overlay** and choose T+1, T+3, or T+7. The Forecasting page shows snapshot coverage and retrospective holdout metrics.
+
+The snapshot is explicitly labeled **research preview / not operational**. It covers only the selected bbox and eligible cells; cells without a prediction are unknown, not zero. FIRMS targets are satellite thermal-anomaly detections, not confirmed fires. Do not use the preview for emergency response or operational decisions.

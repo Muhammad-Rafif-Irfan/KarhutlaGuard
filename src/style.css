@@ -146,3 +146,9 @@
 .spatial-cell-values small { color:#8a958d; font-size:9px; }
 .spatial-cell-source-notes { margin-top:10px; color:#7b887e; font-size:10px; }
 .spatial-cell-source-notes p { margin:4px 0; }
+
+.forecast-layer-toggle{border:1px solid #d7e4d7!important;background:#f3f7f2!important;color:#527258!important;border-radius:4px;padding:7px 9px;font-size:9px;white-space:nowrap;cursor:pointer}
+.forecast-layer-toggle.active{background:#e8f1e7!important;border-color:#a8c0a8!important;color:#365e3d!important}
+.forecast-layer-toggle:disabled{opacity:.45;cursor:not-allowed}
+.unavailable-layers select{border:1px solid #dfe6df;background:#fff;color:#526258;border-radius:4px;padding:7px 8px;font-size:9px}
+.forecast-map-status{padding:9px 14px;margin:-5px 0 14px;border:1px solid #e5ebe5;border-radius:5px;color:#748176;font-size:9px}

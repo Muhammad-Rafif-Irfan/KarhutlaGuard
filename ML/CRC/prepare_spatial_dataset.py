@@ -171,9 +171,11 @@ def main() -> None:
     base = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--panel-dir", type=Path, default=base / "data/processed/model_dataset")
+    parser.add_argument("--grid", type=Path, default=base / "data/processed/indonesia_grid_5km.gpkg")
     parser.add_argument("--peat-meta", type=Path, default=base / "data/processed/peat_grid_5km.parquet.meta.json")
     parser.add_argument("--out", type=Path, default=base / "data/processed/crc_daily_dataset.parquet")
     parser.add_argument("--min-segment-days", type=int, default=30)
+    parser.add_argument("--max-grids", type=int, default=None, help="Deterministically cap selected cells for a bounded regional MVP run.")
     parser.add_argument(
         "--bbox", nargs=4, type=float, metavar=("WEST", "SOUTH", "EAST", "NORTH"),
         help="Optional geographic bounds used to select grid cells by centroid.",
@@ -181,7 +183,7 @@ def main() -> None:
     args = parser.parse_args()
 
     import geopandas as gpd
-    grid_path = base / "data/processed/indonesia_grid_5km.gpkg"
+    grid_path = args.grid
     grid = gpd.read_file(grid_path)
     if grid.crs is None:
         raise ValueError("Target grid has no CRS")
@@ -195,6 +197,16 @@ def main() -> None:
         ].astype(str).tolist()
     else:
         selected = grid.grid_id.astype(str).tolist()
+    selected = sorted(set(selected))
+    if args.max_grids is not None:
+        if args.max_grids < 1:
+            raise ValueError("--max-grids must be positive")
+        if len(selected) > args.max_grids:
+            last = len(selected) - 1
+            selected = (
+                [selected[round(i * last / (args.max_grids - 1))] for i in range(args.max_grids)]
+                if args.max_grids > 1 else [selected[last // 2]]
+            )
     if not selected:
         raise ValueError("No target grid centroids fall within the requested selection")
 

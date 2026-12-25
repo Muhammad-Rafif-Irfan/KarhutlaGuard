@@ -115,7 +115,48 @@ def test_forecast_readiness_is_explicitly_unavailable_until_spatial_snapshot_rev
     assert payload["spatial_validation_complete"] is False
     assert [item["horizon"] for item in payload["horizons"]] == ["T+1", "T+3", "T+7"]
     assert all(item["supported"] is False and item["snapshot_available"] is False for item in payload["horizons"])
-    assert any("national aggregate" in blocker for blocker in payload["blockers"])
+
+    assert any("snapshot" in blocker.lower() for blocker in payload["blockers"])
+
+
+def test_forecast_readiness_exposes_generated_snapshot_as_non_operational_preview(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    forecast_dir = tmp_path / "forecasts"
+    forecast_dir.mkdir()
+    snapshot = {
+        "schema_version": 1,
+        "snapshot_id": "demo-snapshot",
+        "created_at": "2026-12-25T00:00:00+00:00",
+        "model_version": "crc-sparse-spatial-preview-v1",
+        "generation_mode": "manual_bounded_snapshot",
+        "origin_date": "2025-12-30",
+        "grid_count": 2,
+        "prediction_count": 6,
+        "predictions": [
+            {"grid_id": grid, "horizon": horizon}
+            for grid in ("g1", "g2") for horizon in ("T+1", "T+3", "T+7")
+        ],
+        "evaluation": [],
+        "limitations": ["Research preview only."],
+    }
+    (forecast_dir / "latest.json").write_text(json.dumps(snapshot), encoding="utf-8")
+
+    payload = client.get("/api/forecast/readiness").json()
+    assert payload["status"] == "research_preview"
+    assert payload["forecast_available"] is True
+    assert payload["operational"] is False
+    assert payload["spatial_validation_complete"] is False
+    assert payload["latest_snapshot"]["id"] == "demo-snapshot"
+    assert all(item["supported"] and item["snapshot_available"] for item in payload["horizons"])
+    assert "not an operational" in payload["message"].lower()
+
+
+def test_forecast_grid_rejects_invalid_bbox_before_snapshot_lookup():
+    response = client.get("/api/forecast/grid", params={"bbox": "101,1,100,2"})
+    assert response.status_code == 422
 
 def test_firms_insights_aggregate_only_acquired_records_without_filling_missing_dates():
     response = client.get("/api/insights/firms")

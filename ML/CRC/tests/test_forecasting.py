@@ -175,3 +175,20 @@ def test_crc_rejects_invalid_leak_rate():
     values = np.ones((10, 2), dtype=float)
     with pytest.raises(ValueError, match="leak_rate"):
         crc_stateful_features(values, units=8, leak_rate=0.0)
+
+
+def test_shared_reservoir_matches_independent_initialization_for_each_grid():
+    from ML.CRC.crc_sparse import build_crc_reservoir
+    first = np.sin(np.arange(24, dtype=float)).reshape(12, 2) / 10
+    second = first[::-1].copy()
+    reservoir = build_crc_reservoir(2, units=10, seed=13, density=0.2, spectral_radius=0.7)
+    shared_first, _ = crc_stateful_features(first, units=10, seed=13, density=0.2,
+                                             spectral_radius=0.7, reservoir=reservoir)
+    independent_first, _ = crc_stateful_features(first, units=10, seed=13, density=0.2,
+                                                  spectral_radius=0.7)
+    shared_second, _ = crc_stateful_features(second, units=10, seed=13, density=0.2,
+                                              spectral_radius=0.7, reservoir=reservoir)
+    independent_second, _ = crc_stateful_features(second, units=10, seed=13, density=0.2,
+                                                   spectral_radius=0.7)
+    assert np.allclose(shared_first, independent_first)
+    assert np.allclose(shared_second, independent_second)

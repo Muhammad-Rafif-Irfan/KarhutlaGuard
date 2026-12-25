@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 from .best_benchmark_configs import BEST_CONFIGS
-from .crc_sparse import crc_stateful_features
+from .crc_sparse import build_crc_reservoir, crc_stateful_features
 from .preprocessing import validate_daily_data, feature_columns
 
 HORIZONS = (1, 3, 7)
@@ -46,6 +46,11 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=None, seed=42):
     for h in HORIZONS:
         config = dict(BEST_CONFIGS["CRC Sparse"][h])
         model_units = int(units if units is not None else config["units"])
+        reservoir = build_crc_reservoir(
+            len(cols), units=model_units, seed=seed, sparse=True,
+            density=config["density"], spectral_radius=config["spectral_radius"],
+            input_scale=config["input_scale"],
+        )
         fx, fy = [], []
         for group in grids:
             vals = _log1p_count_and_hydro(group[cols].to_numpy(float), cols)
@@ -55,6 +60,7 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=None, seed=42):
                 np.vstack([scaled, scaled[-1]]), units=model_units, seed=seed, sparse=True,
                 density=config["density"], spectral_radius=config["spectral_radius"],
                 input_scale=config["input_scale"], leak_rate=config["leak_rate"],
+                reservoir=reservoir,
             )
             for t in range(1, len(group)-h):
                 target_i = t + h
@@ -75,6 +81,14 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=None, seed=42):
 def predict_models(frame: pd.DataFrame, models):
     data = validate_daily_data(frame)
     output = []
+    reservoirs = {
+        h: build_crc_reservoir(
+            len(model["columns"]), units=model["units"], seed=model["seed"], sparse=True,
+            density=model["config"]["density"], spectral_radius=model["config"]["spectral_radius"],
+            input_scale=model["config"]["input_scale"],
+        )
+        for h, model in models.items()
+    }
     for grid_id, group in data.groupby("grid_id", sort=False):
         for h, model in sorted(models.items()):
             vals = _log1p_count_and_hydro(group[model["columns"]].to_numpy(float), model["columns"])
@@ -84,6 +98,7 @@ def predict_models(frame: pd.DataFrame, models):
                 np.vstack([scaled, scaled[-1]]), units=model["units"], seed=model["seed"], sparse=True,
                 density=config["density"], spectral_radius=config["spectral_radius"],
                 input_scale=config["input_scale"], leak_rate=config["leak_rate"],
+                reservoir=reservoirs[h],
             )
             t = len(group) - 1
             pred_scaled = model["readout"].predict(emitted[t:t+1])[0]
@@ -106,6 +121,14 @@ def evaluate_holdout(frame: pd.DataFrame, models):
     if not models:
         raise ValueError("models must not be empty")
     output = []
+    reservoirs = {
+        h: build_crc_reservoir(
+            len(model["columns"]), units=model["units"], seed=model["seed"], sparse=True,
+            density=model["config"]["density"], spectral_radius=model["config"]["spectral_radius"],
+            input_scale=model["config"]["input_scale"],
+        )
+        for h, model in models.items()
+    }
     for h, model in sorted(models.items()):
         cutoff = pd.Timestamp(model["train_end_date"])
         cols = model["columns"]
@@ -117,6 +140,7 @@ def evaluate_holdout(frame: pd.DataFrame, models):
                 np.vstack([scaled, scaled[-1]]), units=model["units"], seed=model["seed"], sparse=True,
                 density=config["density"], spectral_radius=config["spectral_radius"],
                 input_scale=config["input_scale"], leak_rate=config["leak_rate"],
+                reservoir=reservoirs[h],
             )
             for t in range(1, len(group) - h):
                 target_i = t + h

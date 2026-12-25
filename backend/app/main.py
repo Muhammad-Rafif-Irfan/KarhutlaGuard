@@ -225,25 +225,156 @@ def firms_observations(
     }
 
 
+def _read_forecast_snapshot():
+    from fastapi import HTTPException
+
+    snapshot_path = SPATIAL_DATA_DIR / "forecasts" / "latest.json"
+    if not snapshot_path.is_file():
+        return None
+    try:
+        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="The forecast snapshot is unreadable.")
+    required = {"schema_version", "snapshot_id", "created_at", "model_version", "predictions", "horizons"}
+    if not isinstance(snapshot, dict) or not required.issubset(snapshot):
+        raise HTTPException(status_code=503, detail="The forecast snapshot has an invalid schema.")
+    if snapshot.get("schema_version") != 1 or not isinstance(snapshot.get("predictions"), list):
+        raise HTTPException(status_code=503, detail="The forecast snapshot has an unsupported schema version.")
+    return snapshot
+
+
 @app.get("/api/forecast/readiness")
 def forecast_readiness():
-    """Expose forecast publication readiness; never trigger inference from the API."""
+    """Expose published research-preview readiness; never trigger inference from the API."""
+    snapshot = _read_forecast_snapshot()
+    if snapshot is None:
+        return {
+            "status": "pending",
+            "forecast_available": False,
+            "operational": False,
+            "generation_mode": "manual_bounded_snapshot",
+            "latest_snapshot": None,
+            "spatial_validation_complete": False,
+            "horizons": [
+                {"horizon": horizon, "status": "pending", "supported": False, "snapshot_available": False}
+                for horizon in ("T+1", "T+3", "T+7")
+            ],
+            "blockers": [
+                "No forecast snapshot has been generated for this runtime.",
+                "Install the spatial artifact and run the bounded CRC Sparse snapshot generator.",
+                "Research-preview outputs are not operational forecasts or independently approved.",
+            ],
+            "message": "Forecasts are not available until a bounded spatial snapshot is generated.",
+        }
+    predictions = snapshot["predictions"]
+    available_horizons = {item.get("horizon") for item in predictions if isinstance(item, dict)}
+    horizons = [
+        {
+            "horizon": horizon,
+            "status": "research_preview" if horizon in available_horizons else "unavailable",
+            "supported": horizon in available_horizons,
+            "snapshot_available": horizon in available_horizons,
+        }
+        for horizon in ("T+1", "T+3", "T+7")
+    ]
     return {
-        "status": "pending",
-        "forecast_available": False,
-        "generation_mode": "scheduled_snapshot_only",
-        "latest_snapshot": None,
+        "status": "research_preview",
+        "forecast_available": bool(predictions),
+        "operational": False,
+        "generation_mode": snapshot.get("generation_mode", "manual_bounded_snapshot"),
+        "latest_snapshot": {
+            "id": snapshot["snapshot_id"],
+            "created_at": snapshot["created_at"],
+            "model_version": snapshot["model_version"],
+            "origin_date": snapshot.get("origin_date"),
+            "grid_count": snapshot.get("grid_count"),
+            "prediction_count": snapshot.get("prediction_count"),
+        },
         "spatial_validation_complete": False,
-        "horizons": [
-            {"horizon": horizon, "status": "pending", "supported": False, "snapshot_available": False}
-            for horizon in ("T+1", "T+3", "T+7")
-        ],
+        "horizons": horizons,
         "blockers": [
-            "No scheduled forecast snapshot has been published.",
-            "The current benchmark dataset is a national aggregate, not 5 km spatial validation.",
-            "The complete grid-daily training panel has not yet been validated end to end.",
+            "Research preview only; independent spatial validation and operational approval are incomplete.",
+            "Predictions estimate FIRMS thermal-anomaly detections, not confirmed fires.",
+            "Only selected eligible grid cells inside the snapshot bbox are covered.",
         ],
-        "message": "Forecasts remain unavailable until a versioned snapshot passes chronological spatial holdout review.",
+        "evaluation": snapshot.get("evaluation", []),
+        "limitations": snapshot.get("limitations", []),
+        "message": "A bounded CRC Sparse research-preview snapshot is available. It is not an operational fire forecast.",
+    }
+
+
+@app.get("/api/forecast/grid")
+def forecast_grid(
+    bbox: str,
+    horizon: Literal["T+1", "T+3", "T+7"] = "T+1",
+    limit: int = 1800,
+):
+    """Join a published bounded forecast snapshot to target-grid polygons."""
+    from fastapi import HTTPException
+    try:
+        bounds = tuple(float(value.strip()) for value in bbox.split(","))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="bbox must be min_lon,min_lat,max_lon,max_lat.")
+    if len(bounds) != 4:
+        raise HTTPException(status_code=422, detail="bbox must contain exactly four coordinates.")
+    west, south, east, north = bounds
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise HTTPException(status_code=422, detail="bbox coordinates must be valid WGS84 bounds.")
+    if not 1 <= limit <= 5000:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 5000.")
+
+    snapshot = _read_forecast_snapshot()
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="No forecast snapshot has been generated.")
+    rows = [
+        item for item in snapshot["predictions"]
+        if isinstance(item, dict) and item.get("horizon") == horizon
+    ]
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"No {horizon} forecast records are available.")
+    grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
+    if not grid_path.is_file():
+        raise HTTPException(status_code=503, detail="The spatial grid artifact is not installed.")
+    try:
+        import geopandas as gpd
+        import pandas as pd
+        grid = gpd.read_file(grid_path, bbox=bounds)
+        if grid.crs is None:
+            raise ValueError("The spatial grid has no CRS.")
+        if grid.crs.to_string() != "EPSG:4326":
+            grid = grid.to_crs("EPSG:4326")
+        forecast = pd.DataFrame(rows)
+        if forecast.empty or forecast.duplicated("grid_id").any():
+            raise ValueError("The snapshot contains duplicate or empty grid predictions for this horizon.")
+        joined = grid.merge(forecast, on="grid_id", how="inner")
+        joined = joined.sort_values("grid_id").head(limit)
+        properties = [
+            column for column in (
+                "grid_id", "grid_col", "grid_row", "cell_size_m", "cell_area_km2",
+                "land_fraction", "centroid_lon", "centroid_lat", "origin_date",
+                "target_date", "horizon", "hotspot_count_prediction",
+            ) if column in joined.columns
+        ]
+        geojson = json.loads(joined[properties + ["geometry"]].to_json(drop_id=True))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not build forecast grid: {exc}")
+    return {
+        "type": "FeatureCollection",
+        "status": "research_preview",
+        "operational": False,
+        "snapshot_id": snapshot["snapshot_id"],
+        "model_version": snapshot["model_version"],
+        "horizon": horizon,
+        "origin_date": snapshot.get("origin_date"),
+        "feature_count": len(geojson["features"]),
+        "truncated": len(joined) > limit,
+        "features": geojson["features"],
+        "semantics": {
+            "hotspot_count_prediction": "CRC Sparse estimate of next-horizon FIRMS thermal-anomaly detections; not a confirmed-fire count or risk probability.",
+            "coverage": "Only eligible grid cells included in this bounded snapshot have values. Missing cells are unknown, not zero.",
+        },
     }
 
 @app.get("/api/insights/firms")
