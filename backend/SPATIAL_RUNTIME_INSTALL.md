@@ -101,3 +101,40 @@ curl "http://localhost:8000/api/forecast/grid?bbox=94,-11,142,6&horizon=T%2B1&li
 ```
 
 This installs a static, precomputed research snapshot only. The API does not train the model or generate new forecasts. Replace `latest.json` only when a newer research run is intentionally published. The 2026 snapshot ends at origin date 2026-12-17, and it remains non-operational; grid cells absent from the snapshot are unknown, not zero.
+
+## One-command installation of the standalone 2026 forecast
+
+The `Spatial forecast 2026 (standalone)` workflow now publishes a second, lightweight artifact named `karhutlaguard-grid-2026`, containing only the GeoPackage needed to draw the map. This avoids downloading the 933 MB source artifact to the API host. The workflow downloads the existing spatial artifact inside GitHub Actions and republishes only the grid; it does not rebuild ERA5-Land or FIRMS data.
+
+First, rerun the manual `Spatial forecast 2026 (standalone)` workflow from the `main` branch. Keep `source_run_id` set to `51827078143` unless you intentionally select a newer successful spatial-data run. This produces both `karhutlaguard-grid-2026` and `karhutlaguard-forecast-2026` in the new workflow run. Copy that new run ID from the Actions URL.
+
+On the backend host, install the Python dependencies and set a GitHub token with read access to Actions artifacts:
+
+```bash
+python -m pip install -r backend/requirements.txt
+export KARHUTLAGUARD_GITHUB_TOKEN=YOUR_GITHUB_TOKEN
+```
+
+Then install the two small runtime artifacts. Use the new spatial-forecast workflow run ID for both arguments because both artifacts are published by that run:
+
+```bash
+python backend/scripts/install_forecast_artifacts.py \
+  --spatial-run-id NEW_FORECAST_RUN_ID \
+  --forecast-run-id NEW_FORECAST_RUN_ID \
+  --output-dir /mnt/karhutlaguard-2026
+```
+
+Configure the backend service to use that persistent directory:
+
+```text
+KARHUTLAGUARD_SPATIAL_DATA_DIR=/mnt/karhutlaguard-2026
+```
+
+After restarting the API, verify:
+
+```bash
+curl http://localhost:8000/api/forecast/readiness
+curl "http://localhost:8000/api/forecast/grid?bbox=94,-11,142,6&horizon=T%2B1&limit=5000"
+```
+
+The installer validates the artifact names and forecast snapshot schema, stages the files, and replaces the runtime files. The API serves the precomputed research snapshot only; it does not train a model. Keep the token out of the repository and shell history where possible. The runtime directory must persist across backend restarts.
