@@ -58,7 +58,6 @@ def main() -> None:
         sys.executable, "-m", "ML.CRC.prepare_spatial_dataset",
         "--panel-dir", str(panel_dir), "--grid", str(grid_path),
         "--peat-meta", str(peat_meta), "--out", str(prepared_path),
-        "--bbox", *(str(v) for v in args.bbox),
         "--max-grids", str(args.max_grids),
         "--min-segment-days", str(args.min_segment_days),
     ]

@@ -144,7 +144,11 @@ def build_firms_grid_dataset(firms_dir: Path, boundary_path: Path, start_date: s
             ranges[-1][1] = day.strftime("%Y-%m-%d")
     meta = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source": "NASA FIRMS VIIRS_NOAA20_SP",
+        "source": "NASA FIRMS VIIRS NOAA-20 (standard processing preferred; near-real-time fallback)",
+        "source_products": sorted({
+            "VIIRS_NOAA20_SP" if "_sp_" in name else "VIIRS_NOAA20_NRT"
+            for name in used_files
+        }),
         "date_range_requested": [start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")],
         "grid": {"cell_size_m": cell_size_m, "measurement_crs": GRID_CRS,
                  "grid_id_scheme": "g{resolution_km}k_{projected_col}_{projected_row}",
