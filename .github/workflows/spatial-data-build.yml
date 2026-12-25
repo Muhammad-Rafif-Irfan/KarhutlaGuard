@@ -282,7 +282,7 @@ jobs:
         run: |
           python -m ML.CRC.generate_spatial_forecast \\
             --spatial-data-dir data/processed \\
-                --max-grids 1200
+            --max-grids 1200
 
       - name: Upload complete spatial dataset and provenance
         uses: actions/upload-artifact@v4
