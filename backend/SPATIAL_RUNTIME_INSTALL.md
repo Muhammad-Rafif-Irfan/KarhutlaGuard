@@ -68,3 +68,36 @@ The grid endpoint requires a WGS84 bounding box and limits responses to 5,000 fe
 ## Deployment note
 
 No hosting provider or persistent-volume configuration is defined in this repository at this stage. The commands above prepare and validate the runtime data directory, but the hosting service still needs a persistent disk/volume mounted at the configured path. A GitHub Actions artifact is not automatically mounted into a deployed API container.
+
+## Standalone 2026 forecast preview
+
+The 2026 workflow produces a separate forecast artifact. It is not automatically mounted into the API. To serve the 2026 map preview, the API runtime needs only:
+
+- `indonesia_grid_5km.gpkg` from `karhutlaguard-spatial-dataset-2026`.
+- `forecasts/latest.json` from `karhutlaguard-forecast-2026`.
+
+The monthly Parquet panels and ERA5-Land intermediates are not required by the current forecast map endpoint. Keep the forecast snapshot and GeoPackage together under one runtime directory:
+
+```text
+/mnt/karhutlaguard-2026/
+├── indonesia_grid_5km.gpkg
+└── forecasts/
+    └── latest.json
+```
+
+Download both artifacts from their respective successful Actions runs. Extract the spatial dataset artifact and copy its root-level `indonesia_grid_5km.gpkg` into the directory above. Extract the forecast artifact to a temporary directory, then copy its root-level `latest.json` into `/mnt/karhutlaguard-2026/forecasts/latest.json`.
+
+Configure the backend service:
+
+```text
+KARHUTLAGUARD_SPATIAL_DATA_DIR=/mnt/karhutlaguard-2026
+```
+
+After restarting the API, the following endpoints should report the installed preview and serve its map points:
+
+```bash
+curl http://localhost:8000/api/forecast/readiness
+curl "http://localhost:8000/api/forecast/grid?bbox=94,-11,142,6&horizon=T%2B1&limit=5000"
+```
+
+This installs a static, precomputed research snapshot only. The API does not train the model or generate new forecasts. Replace `latest.json` only when a newer research run is intentionally published. The 2026 snapshot ends at origin date 2026-12-17, and it remains non-operational; grid cells absent from the snapshot are unknown, not zero.
