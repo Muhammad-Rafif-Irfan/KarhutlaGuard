@@ -294,3 +294,14 @@ def test_spatial_cell_detail_validates_date_and_panel_coverage(monkeypatch, tmp_
 
     assert client.get("/api/spatial/cell/g5k_1_2", params={"date": "bad-date"}).status_code == 422
     assert client.get("/api/spatial/cell/g5k_1_2", params={"date": "2024-02-01"}).status_code == 404
+
+
+def test_spatial_readiness_reports_grid_layer_without_daily_panel(monkeypatch, tmp_path):
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    (tmp_path / "indonesia_grid_5km.gpkg").write_bytes(b"grid-placeholder")
+    payload = client.get("/api/spatial/readiness").json()
+    assert payload["grid_available"] is True
+    assert payload["panel_available"] is False
+    assert payload["map_layer_available"] is True
