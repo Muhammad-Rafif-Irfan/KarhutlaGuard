@@ -1,6 +1,7 @@
 name: CRC and application CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [feature/spatial-grid-5km]
     paths:
@@ -8,6 +9,7 @@ on:
       - "backend/**"
       - "data/manifest.json"
       - "data/processed/**"
+      - "data/processed/tests/test_download_2026_sources.py"
       - "data/requirements-spatial.txt"
       - "data/geographic/**"
       - "README.md"
