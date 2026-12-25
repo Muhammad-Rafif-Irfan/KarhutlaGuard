@@ -110,7 +110,7 @@ def test_forecast_readiness_is_explicitly_unavailable_until_spatial_snapshot_rev
     payload = response.json()
     assert payload["status"] == "pending"
     assert payload["forecast_available"] is False
-    assert payload["generation_mode"] == "scheduled_snapshot_only"
+    assert payload["generation_mode"] == "manual_bounded_snapshot"
     assert payload["latest_snapshot"] is None
     assert payload["spatial_validation_complete"] is False
     assert [item["horizon"] for item in payload["horizons"]] == ["T+1", "T+3", "T+7"]
@@ -144,7 +144,9 @@ def test_forecast_readiness_exposes_generated_snapshot_as_non_operational_previe
     }
     (forecast_dir / "latest.json").write_text(json.dumps(snapshot), encoding="utf-8")
 
-    payload = client.get("/api/forecast/readiness").json()
+    response = client.get("/api/forecast/readiness")
+    assert response.status_code == 200, response.text
+    payload = response.json()
     assert payload["status"] == "research_preview"
     assert payload["forecast_available"] is True
     assert payload["operational"] is False
