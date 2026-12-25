@@ -61,7 +61,7 @@ def normalise_cds_netcdf(path: Path) -> None:
                 datasets = [xr.open_dataset(member) for member in extracted]
                 combined = xr.merge(
                     datasets,
-                    compat="no_conflicts",
+                    compat="override",
                     join="exact",
                     combine_attrs="override",
                 )

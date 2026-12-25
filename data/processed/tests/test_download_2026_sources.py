@@ -42,4 +42,4 @@ def test_normalise_cds_zip_with_split_era5_variables(tmp_path):
 
     with xr.open_dataset(archive_path) as result:
         assert {"t2m", "tp", "swvl1"} <= set(result.data_vars)
-        assert result.sizes["valid_time"] == 2
+        assert result.sizes["valid_time"] == 2\n        assert result["expver"].item() == 1
