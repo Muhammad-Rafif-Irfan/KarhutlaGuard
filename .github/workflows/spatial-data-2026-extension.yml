@@ -144,12 +144,3 @@ jobs:
           if-no-files-found: error
           compression-level: 1
           retention-days: 30
-
-      - name: Upload lightweight 2026 runtime grid
-        uses: actions/upload-artifact@v4
-        with:
-          name: karhutlaguard-grid-2026
-          path: data/processed/2026/indonesia_grid_5km.gpkg
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
