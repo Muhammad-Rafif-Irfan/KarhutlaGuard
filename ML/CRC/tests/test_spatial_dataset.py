@@ -85,13 +85,18 @@ def test_reports_incomplete_observations_separately_from_short_history():
     panel = sample_panel()
     panel.loc[panel.grid_id == "g1", "tp_daily_mm"] = np.nan
     panel.loc[panel.grid_id == "g2", "firms_covered"] = False
+    eligible_grid = panel.loc[panel.grid_id == "g2"].copy()
+    eligible_grid["grid_id"] = "g3"
+    panel = pd.concat([panel, eligible_grid], ignore_index=True)
     _, report = prepare_crc_frame(panel, min_segment_days=12)
 
     eligibility = {item["grid_id"]: item for item in report["grid_eligibility"]}
+    assert set(eligibility) == {"g1", "g2", "g3"}
     assert eligibility["g1"]["reason"] == "no_complete_observations"
     assert eligibility["g1"]["covered_days"] == 14
     assert eligibility["g1"]["complete_days"] == 0
     assert eligibility["g2"]["reason"] == "no_firms_coverage"
+    assert eligibility["g3"]["eligible"] is True
 
 
 def test_reports_insufficient_contiguous_history_after_a_gap():
