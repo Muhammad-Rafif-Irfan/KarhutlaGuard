@@ -78,8 +78,22 @@ def prepare_crc_frame(
     kept = []
     excluded_grids = []
     segment_lengths = {}
-    for grid_id, group in data.groupby("grid_id", sort=False):
-        group = group.sort_values("date", kind="stable").copy()
+    grid_eligibility = []
+    all_grid_ids = sorted(panel.grid_id.astype(str).unique())
+    covered_groups = {str(grid_id): group.sort_values("date", kind="stable").copy()
+                      for grid_id, group in data.groupby("grid_id", sort=False)}
+    for grid_id in all_grid_ids:
+        group = covered_groups.get(str(grid_id))
+        if group is None or group.empty:
+            excluded_grids.append(str(grid_id))
+            grid_eligibility.append({
+                "grid_id": str(grid_id), "eligible": False, "reason": "no_firms_coverage",
+                "covered_days": 0, "complete_days": 0, "longest_segment_days": 0,
+                "qualifying_segment_count": 0, "selected_segment_start": None,
+                "selected_segment_end": None,
+            })
+            continue
+
         valid = (
             np.isfinite(group[TARGET_OUT].to_numpy(dtype=float))
             & np.isfinite(group[dynamic].to_numpy(dtype=float)).all(axis=1)
@@ -88,17 +102,39 @@ def prepare_crc_frame(
         if len(gaps):
             gaps.iloc[0] = True
         segment_ids = (gaps | ~pd.Series(valid, index=group.index)).cumsum()
-        candidates = []
-        for _, segment in group.loc[valid].groupby(segment_ids.loc[group.index[valid]], sort=False):
-            if len(segment) >= min_segment_days:
-                candidates.append(segment)
+        segments = [
+            segment for _, segment in group.loc[valid].groupby(
+                segment_ids.loc[group.index[valid]], sort=False
+            )
+        ]
+        candidates = [segment for segment in segments if len(segment) >= min_segment_days]
         if not candidates:
             excluded_grids.append(str(grid_id))
+            longest = max((len(segment) for segment in segments), default=0)
+            reason = (
+                "no_complete_observations" if not valid.any()
+                else "insufficient_contiguous_history"
+            )
+            grid_eligibility.append({
+                "grid_id": str(grid_id), "eligible": False, "reason": reason,
+                "covered_days": int(len(group)), "complete_days": int(valid.sum()),
+                "longest_segment_days": int(longest), "qualifying_segment_count": 0,
+                "selected_segment_start": None, "selected_segment_end": None,
+            })
             continue
+
         # Deterministic tie-break: longest first, then earliest start.
         best = sorted(candidates, key=lambda x: (-len(x), x.date.iloc[0]))[0]
         kept.append(best)
         segment_lengths[str(grid_id)] = int(len(best))
+        grid_eligibility.append({
+            "grid_id": str(grid_id), "eligible": True, "reason": "eligible",
+            "covered_days": int(len(group)), "complete_days": int(valid.sum()),
+            "longest_segment_days": int(len(best)),
+            "qualifying_segment_count": int(len(candidates)),
+            "selected_segment_start": best.date.iloc[0].strftime("%Y-%m-%d"),
+            "selected_segment_end": best.date.iloc[-1].strftime("%Y-%m-%d"),
+        })
 
     if not kept:
         raise ValueError(
@@ -116,6 +152,13 @@ def prepare_crc_frame(
         "excluded_grid_cells": excluded_grids,
         "min_segment_days": int(min_segment_days),
         "segment_days_by_grid": segment_lengths,
+        "grid_eligibility": grid_eligibility,
+        "eligibility_counts": {
+            "eligible": sum(item["eligible"] for item in grid_eligibility),
+            "no_firms_coverage": sum(item["reason"] == "no_firms_coverage" for item in grid_eligibility),
+            "no_complete_observations": sum(item["reason"] == "no_complete_observations" for item in grid_eligibility),
+            "insufficient_contiguous_history": sum(item["reason"] == "insufficient_contiguous_history" for item in grid_eligibility),
+        },
         "feature_columns": feature_cols,
         "static_columns_excluded_due_to_missing_values": dropped_static,
         "target": "FIRMS VIIRS thermal-anomaly detections; not confirmed fire labels",

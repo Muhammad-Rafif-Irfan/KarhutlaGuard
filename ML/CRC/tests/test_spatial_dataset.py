@@ -62,3 +62,48 @@ def test_rejects_duplicate_grid_date_keys():
     panel = pd.concat([panel, panel.iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError, match="Duplicate"):
         prepare_crc_frame(panel, min_segment_days=12)
+
+
+def test_reports_eligibility_for_every_grid_and_exclusion_reason():
+    panel = sample_panel()
+    panel.loc[panel.grid_id == "g2", "firms_covered"] = False
+    prepared, report = prepare_crc_frame(panel, min_segment_days=12)
+
+    eligibility = {item["grid_id"]: item for item in report["grid_eligibility"]}
+    assert set(eligibility) == {"g1", "g2"}
+    assert eligibility["g1"]["eligible"] is True
+    assert eligibility["g1"]["selected_segment_start"] == "2024-01-01"
+    assert eligibility["g1"]["selected_segment_end"] == "2024-01-14"
+    assert eligibility["g2"]["eligible"] is False
+    assert eligibility["g2"]["reason"] == "no_firms_coverage"
+    assert report["eligibility_counts"]["eligible"] == 1
+    assert report["eligibility_counts"]["no_firms_coverage"] == 1
+    assert set(prepared.grid_id) == {"g1"}
+
+
+def test_reports_incomplete_observations_separately_from_short_history():
+    panel = sample_panel()
+    panel.loc[panel.grid_id == "g1", "tp_daily_mm"] = np.nan
+    panel.loc[panel.grid_id == "g2", "firms_covered"] = False
+    _, report = prepare_crc_frame(panel, min_segment_days=12)
+
+    eligibility = {item["grid_id"]: item for item in report["grid_eligibility"]}
+    assert eligibility["g1"]["reason"] == "no_complete_observations"
+    assert eligibility["g1"]["covered_days"] == 14
+    assert eligibility["g1"]["complete_days"] == 0
+    assert eligibility["g2"]["reason"] == "no_firms_coverage"
+
+
+def test_reports_insufficient_contiguous_history_after_a_gap():
+    panel = sample_panel()
+    panel.loc[
+        (panel.grid_id == "g1") & (panel.date == pd.Timestamp("2024-01-07")),
+        "tp_daily_mm",
+    ] = np.nan
+    _, report = prepare_crc_frame(panel, min_segment_days=12)
+
+    eligibility = {item["grid_id"]: item for item in report["grid_eligibility"]}
+    assert eligibility["g1"]["eligible"] is False
+    assert eligibility["g1"]["reason"] == "insufficient_contiguous_history"
+    assert eligibility["g1"]["complete_days"] == 13
+    assert eligibility["g1"]["longest_segment_days"] == 7
