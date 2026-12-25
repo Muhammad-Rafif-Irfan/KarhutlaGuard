@@ -349,7 +349,7 @@ def spatial_readiness():
             "expected_months": 24,
             "static_features": {"peatland": False, "worldcover": False},
             "map_layer_available": grid_path.is_file(),
-            "message": "The target-grid geometry and daily panel must be installed separately in this API runtime.",
+            "message": "The target-grid geometry and daily panel are not installed in this API runtime; install the preprocessing artifact separately.",
             "limitations": [
                 "The January 2024 CI pilot is not a complete historical dataset.",
                 "A 5 km target grid does not imply 5 km native resolution for source datasets.",
