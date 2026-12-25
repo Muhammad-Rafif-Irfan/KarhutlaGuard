@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ML.CRC.prepare_spatial_dataset import prepare_crc_frame
+from ML.CRC.prepare_spatial_dataset import prepare_crc_frame, select_spatial_grid_ids
 
 
 def sample_panel():
@@ -113,3 +113,31 @@ def test_reports_insufficient_contiguous_history_after_a_gap():
     assert eligibility["g1"]["reason"] == "insufficient_contiguous_history"
     assert eligibility["g1"]["complete_days"] == 13
     assert eligibility["g1"]["longest_segment_days"] == 7
+
+
+def test_national_grid_selection_is_deterministic_and_spatially_stratified():
+    rows = []
+    for lat in (-8, -4, 0, 4):
+        for lon in (96, 102, 108, 114, 120, 126, 132, 138):
+            for index in range(20):
+                rows.append({
+                    "grid_id": f"{lat}_{lon}_{index:02d}",
+                    "centroid_lat": lat + index * 0.01,
+                    "centroid_lon": lon + index * 0.01,
+                })
+    grid = pd.DataFrame(rows)
+    first = select_spatial_grid_ids(grid, max_grids=40)
+    assert first == select_spatial_grid_ids(grid, max_grids=40)
+    assert len(first) == 40
+    selected = grid[grid.grid_id.isin(first)]
+    assert selected.centroid_lat.nunique() >= 4
+    assert selected.centroid_lon.nunique() >= 8
+
+
+def test_spatial_grid_selection_can_keep_all_candidates_without_cap():
+    grid = pd.DataFrame({
+        "grid_id": ["a", "b", "c"],
+        "centroid_lat": [-5.0, 0.0, 5.0],
+        "centroid_lon": [100.0, 115.0, 130.0],
+    })
+    assert select_spatial_grid_ids(grid) == ["a", "b", "c"]

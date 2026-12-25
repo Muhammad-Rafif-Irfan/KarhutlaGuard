@@ -167,6 +167,46 @@ def prepare_crc_frame(
     return result, report
 
 
+def select_spatial_grid_ids(grid: pd.DataFrame, max_grids: int | None = None, bbox=None) -> list[str]:
+    """Select grid candidates across Indonesia using deterministic spatial strata."""
+    candidates = grid.copy()
+    if bbox is not None:
+        west, south, east, north = bbox
+        if not (west < east and south < north):
+            raise ValueError("--bbox must be WEST SOUTH EAST NORTH with increasing bounds")
+        candidates = candidates.loc[candidates.centroid_lon.between(west, east) & candidates.centroid_lat.between(south, north)]
+    if candidates.empty:
+        raise ValueError("No target grid centroids fall within the requested selection")
+    candidates["grid_id"] = candidates.grid_id.astype(str)
+    if max_grids is None or len(candidates) <= max_grids:
+        return sorted(candidates.grid_id.unique().tolist())
+    if max_grids < 1:
+        raise ValueError("--max-grids must be positive")
+    candidates = candidates.assign(
+        _lat_bin=pd.cut(candidates.centroid_lat, bins=np.arange(-12, 10, 2), include_lowest=True),
+        _lon_bin=pd.cut(candidates.centroid_lon, bins=np.arange(94, 145, 3), include_lowest=True),
+    )
+    groups = [g.sort_values("grid_id", kind="stable") for _, g in candidates.groupby(["_lat_bin", "_lon_bin"], observed=True, sort=True)]
+    sizes = np.asarray([len(g) for g in groups], dtype=float)
+    raw = max_grids * sizes / sizes.sum()
+    quotas = np.floor(raw).astype(int)
+    for index in np.argsort(-(raw - quotas), kind="stable")[:max_grids - int(quotas.sum())]:
+        quotas[index] += 1
+    if max_grids >= len(groups):
+        for index in np.flatnonzero(quotas == 0):
+            donor = int(np.argmax(quotas))
+            if quotas[donor] <= 1:
+                break
+            quotas[donor] -= 1
+            quotas[index] = 1
+    selected = []
+    for group, quota in zip(groups, quotas):
+        if quota > 0:
+            positions = np.linspace(0, len(group) - 1, int(quota)).round().astype(int)
+            selected.extend(group.iloc[positions].grid_id.tolist())
+    return sorted(set(selected))
+
+
 def main() -> None:
     base = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -187,28 +227,7 @@ def main() -> None:
     grid = gpd.read_file(grid_path)
     if grid.crs is None:
         raise ValueError("Target grid has no CRS")
-    if args.bbox:
-        west, south, east, north = args.bbox
-        if not (west < east and south < north):
-            raise ValueError("--bbox must be WEST SOUTH EAST NORTH with increasing bounds")
-        selected = grid.loc[
-            grid.centroid_lon.between(west, east)
-            & grid.centroid_lat.between(south, north), "grid_id"
-        ].astype(str).tolist()
-    else:
-        selected = grid.grid_id.astype(str).tolist()
-    selected = sorted(set(selected))
-    if args.max_grids is not None:
-        if args.max_grids < 1:
-            raise ValueError("--max-grids must be positive")
-        if len(selected) > args.max_grids:
-            last = len(selected) - 1
-            selected = (
-                [selected[round(i * last / (args.max_grids - 1))] for i in range(args.max_grids)]
-                if args.max_grids > 1 else [selected[last // 2]]
-            )
-    if not selected:
-        raise ValueError("No target grid centroids fall within the requested selection")
+    selected = select_spatial_grid_ids(grid, args.max_grids, args.bbox)
 
     paths = sorted(args.panel_dir.glob("karhutlaguard_grid_daily_*.parquet"))
     if not paths:
@@ -224,7 +243,9 @@ def main() -> None:
     prepared.to_parquet(args.out, index=False, compression="zstd")
     report["output_file"] = str(args.out)
     report["selection"] = {
+        "scope": "national" if args.bbox is None else "bounded",
         "bbox_wsen": args.bbox,
+        "strategy": "deterministic_spatial_strata" if args.max_grids is not None else "all_grid_cells",
         "selected_grid_cells_before_completeness_filter": len(selected),
     }
     args.out.with_suffix(args.out.suffix + ".meta.json").write_text(

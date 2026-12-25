@@ -117,7 +117,7 @@ def latest_forecast():
         "status": "research_preview",
         "operational": False,
         "records": snapshot["predictions"],
-        "message": "Bounded CRC Sparse research preview only; not an operational forecast.",
+        "message": "National research-preview estimates are available only for cells with sufficient source data; not an operational forecast.",
         "snapshot_id": snapshot["snapshot_id"],
         "model_version": snapshot["model_version"],
     }
@@ -271,7 +271,7 @@ def forecast_readiness():
             "status": "pending",
             "forecast_available": False,
             "operational": False,
-            "generation_mode": "manual_bounded_snapshot",
+            "generation_mode": "national_spatially_stratified_preview",
             "latest_snapshot": None,
             "spatial_validation_complete": False,
             "horizons": [
@@ -280,10 +280,10 @@ def forecast_readiness():
             ],
             "blockers": [
                 "No forecast snapshot has been generated for this runtime.",
-                "Install the spatial artifact and run the bounded CRC Sparse snapshot generator.",
+                "Install the spatial artifact and generate the national preview for eligible cells.",
                 "Research-preview outputs are not operational forecasts or independently approved.",
             ],
-            "message": "Forecasts are not available until a bounded spatial snapshot is generated.",
+            "message": "Forecasts are not available until a national spatial snapshot is generated.",
         }
     predictions = snapshot["predictions"]
     available_horizons = {item.get("horizon") for item in predictions if isinstance(item, dict)}
@@ -328,7 +328,7 @@ def forecast_grid(
     horizon: Literal["T+1", "T+3", "T+7"] = "T+1",
     limit: int = 1800,
 ):
-    """Join a published bounded forecast snapshot to target-grid polygons."""
+    """Join national eligible forecast records to target-grid centroids for map points."""
     from fastapi import HTTPException
     try:
         bounds = tuple(float(value.strip()) for value in bbox.split(","))
@@ -379,7 +379,12 @@ def forecast_grid(
                 "target_date", "horizon", "hotspot_count_prediction",
             ) if column in joined.columns
         ]
-        geojson = json.loads(joined[properties + ["geometry"]].to_json(drop_id=True))
+        points = gpd.GeoDataFrame(
+            joined[properties].copy(),
+            geometry=gpd.points_from_xy(joined.centroid_lon, joined.centroid_lat),
+            crs="EPSG:4326",
+        )
+        geojson = json.loads(points.to_json(drop_id=True))
     except HTTPException:
         raise
     except Exception as exc:
@@ -397,7 +402,7 @@ def forecast_grid(
         "features": geojson["features"],
         "semantics": {
             "hotspot_count_prediction": "CRC Sparse estimate of next-horizon FIRMS thermal-anomaly detections; not a confirmed-fire count or risk probability.",
-            "coverage": "Only eligible grid cells included in this bounded snapshot have values. Missing cells are unknown, not zero.",
+            "coverage": "Only data-quality-eligible cells represented in the national snapshot have points. Missing cells are unknown, not zero.",
         },
     }
 

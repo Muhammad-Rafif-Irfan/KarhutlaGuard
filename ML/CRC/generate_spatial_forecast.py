@@ -22,11 +22,11 @@ def main() -> None:
     parser.add_argument("--spatial-data-dir", type=Path, default=Path(os.getenv(
         "KARHUTLAGUARD_SPATIAL_DATA_DIR", repo_root / "data" / "processed"
     )))
-    parser.add_argument("--bbox", nargs=4, type=float, required=True,
+    parser.add_argument("--bbox", nargs=4, type=float, default=None,
                         metavar=("WEST", "SOUTH", "EAST", "NORTH"),
-                        help="WGS84 bounds for the forecast demo region.")
-    parser.add_argument("--max-grids", type=int, default=150,
-                        help="Maximum target cells sampled evenly within the bbox.")
+                        help="Optional WGS84 bounds; omit to cover Indonesia.")
+    parser.add_argument("--max-grids", type=int, default=1200,
+                        help="Maximum nationally distributed candidate cells before data-quality filtering.")
     parser.add_argument("--train-fraction", type=float, default=0.8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-segment-days", type=int, default=30)
@@ -46,9 +46,10 @@ def main() -> None:
     )
     if args.max_grids < 1 or not 0.5 <= args.train_fraction < 1:
         raise ValueError("--max-grids must be positive and --train-fraction must be in [0.5, 1).")
-    west, south, east, north = args.bbox
-    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
-        raise ValueError("--bbox must be valid WGS84 bounds: WEST SOUTH EAST NORTH.")
+    if args.bbox is not None:
+        west, south, east, north = args.bbox
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise ValueError("--bbox must be valid WGS84 bounds: WEST SOUTH EAST NORTH.")
 
     output_dir = spatial_dir / "forecasts"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -61,6 +62,8 @@ def main() -> None:
         "--max-grids", str(args.max_grids),
         "--min-segment-days", str(args.min_segment_days),
     ]
+    if args.bbox is not None:
+        prepare.extend(["--bbox", *(str(v) for v in args.bbox)])
     subprocess.run(prepare, cwd=repo_root, check=True)
     frame = pd.read_parquet(prepared_path)
     if frame.empty or frame.grid_id.nunique() < 2:
@@ -87,7 +90,8 @@ def main() -> None:
         "status": "research_preview",
         "operational": False,
         "spatial_validation_complete": False,
-        "generation_mode": "manual_bounded_snapshot",
+        "generation_mode": "national_spatially_stratified_preview",
+        "coverage_scope": "Indonesia",
         "origin_date": latest_origin,
         "training_end_date": min(pd.Timestamp(model["train_end_date"]) for model in models.values()).strftime("%Y-%m-%d"),
         "bbox": args.bbox,
@@ -97,8 +101,9 @@ def main() -> None:
         "evaluation": metrics.to_dict(orient="records"),
         "limitations": [
             "Research preview only; not an operational or independently approved forecast.",
+            "The national map shows forecast points only where selected cells have sufficient contiguous, complete source data.",
             "Targets are FIRMS VIIRS thermal-anomaly detections, not confirmed fire labels.",
-            "Only the selected bbox and eligible cells are included; other cells have no forecast record.",
+            "Only data-quality-eligible cells from a nationally distributed candidate sample are included; missing cells are unknown, not zero.",
             "ERA5-Land native resolution is not increased by the 5 km target grid.",
             "Holdout metrics are retrospective and do not establish operational skill.",
         ],
@@ -121,6 +126,7 @@ def main() -> None:
     temporary.replace(output_path)
     print(json.dumps({
         "status": "research_preview",
+        "coverage_scope": "Indonesia",
         "snapshot": str(output_path),
         "grid_count": snapshot["grid_count"],
         "prediction_count": snapshot["prediction_count"],
