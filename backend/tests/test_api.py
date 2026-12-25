@@ -218,3 +218,79 @@ def test_spatial_grid_endpoint_returns_bbox_limited_geojson(monkeypatch, tmp_pat
 def test_spatial_grid_endpoint_validates_bbox_and_limit():
     assert client.get("/api/spatial/grid", params={"bbox": "101,0,100,1"}).status_code == 422
     assert client.get("/api/spatial/grid", params={"bbox": "100,0,102,1", "limit": 6000}).status_code == 422
+
+
+def test_spatial_cell_detail_returns_daily_panel_row(monkeypatch, tmp_path):
+    import json
+    import pandas as pd
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": [{"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}],
+    }), encoding="utf-8")
+    pd.DataFrame([{
+        "grid_id": "g5k_1_2",
+        "date": "2024-01-31",
+        "firms_hotspot_count": 0,
+        "firms_covered": True,
+        "t2m_00_utc_c": 25.5,
+        "tp_daily_mm": 12.0,
+        "peat_fraction": 0.4,
+    }]).to_parquet(model_dir / "karhutlaguard_grid_daily_2024-01.parquet", index=False)
+
+    response = client.get("/api/spatial/cell/g5k_1_2")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["date"] == "2024-01-31"
+    assert payload["record"]["firms_hotspot_count"] == 0
+    assert payload["record"]["firms_covered"] is True
+    assert payload["record"]["t2m_00_utc_c"] == 25.5
+    assert payload["record"]["peat_fraction"] == 0.4
+
+
+def test_spatial_cell_detail_preserves_missing_firms_coverage(monkeypatch, tmp_path):
+    import json
+    import pandas as pd
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": [{"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}],
+    }), encoding="utf-8")
+    pd.DataFrame([{
+        "grid_id": "g5k_1_2",
+        "date": "2024-01-31",
+        "firms_hotspot_count": pd.NA,
+        "firms_covered": False,
+        "t2m_00_utc_c": None,
+    }]).to_parquet(model_dir / "karhutlaguard_grid_daily_2024-01.parquet", index=False)
+
+    response = client.get("/api/spatial/cell/g5k_1_2", params={"date": "2024-01-31"})
+    assert response.status_code == 200
+    record = response.json()["record"]
+    assert record["firms_hotspot_count"] is None
+    assert record["firms_covered"] is False
+    assert record["t2m_00_utc_c"] is None
+
+
+def test_spatial_cell_detail_validates_date_and_panel_coverage(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "date_range": ["2024-01-01", "2024-01-31"],
+        "monthly_outputs": [{"month": "2024-01", "file": "karhutlaguard_grid_daily_2024-01.parquet"}],
+    }), encoding="utf-8")
+
+    assert client.get("/api/spatial/cell/g5k_1_2", params={"date": "bad-date"}).status_code == 422
+    assert client.get("/api/spatial/cell/g5k_1_2", params={"date": "2024-02-01"}).status_code == 404
