@@ -17,6 +17,8 @@ on:
       - "vite.config.ts"
       - "tsconfig*.json"
       - "index.html"
+      - "Dockerfile"
+      - "docker-compose.yml"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -33,6 +35,8 @@ on:
       - "package-lock.json"
       - "tsconfig*.json"
       - "index.html"
+      - "Dockerfile"
+      - "docker-compose.yml"
       - ".github/workflows/**"
 
 # Keep only the newest application CI run for this branch.
@@ -113,3 +117,10 @@ jobs:
         run: python -m pip install -r data/requirements-spatial.txt pytest
       - name: Run spatial preprocessing tests
         run: python -m pytest data/processed/tests -q
+
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build FastAPI runtime image
+        run: docker build --tag karhutlaguard-api:ci .
