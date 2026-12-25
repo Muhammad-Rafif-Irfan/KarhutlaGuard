@@ -95,7 +95,7 @@ jobs:
           python -m data.processed.build_grid_daily_dataset \
             --grid data/processed/2026/indonesia_grid_5km.gpkg \
             --firms data/processed/2026/firms_grid_5km_2026.csv \
-            --era-dir data/processed/2026/era5land_grid_daily \
+            --era5-dir data/processed/2026/era5land_grid_daily \
             --out-dir data/processed/2026/model_dataset \
             --start-month 2026-01 --end-month "$END_MONTH"
 
