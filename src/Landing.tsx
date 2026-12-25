@@ -1,5 +1,12 @@
 type LandingProps = { onStart: () => void }
 
+const benchmarkCharts = [
+  { src: '/benchmarks/total_parameters_by_units.svg', title: 'Model size by unit count', caption: 'Total trainable and fixed parameters · logarithmic scale' },
+  { src: '/benchmarks/rmse_t1.svg', title: 'Short-term forecast · T+1', caption: 'Mean test RMSE (log1p)' },
+  { src: '/benchmarks/rmse_t3.svg', title: 'Mid-term forecast · T+3', caption: 'Mean test RMSE (log1p)' },
+  { src: '/benchmarks/rmse_t7.svg', title: 'Longer-term forecast · T+7', caption: 'Mean test RMSE (log1p)' },
+]
+
 export function Landing({ onStart }: LandingProps) {
   return (
     <main className="landing-page">
@@ -18,7 +25,7 @@ export function Landing({ onStart }: LandingProps) {
           <p>Explore a prototype for monitoring satellite hotspot detections, reviewing grid-based forecasts, and understanding what the model can—and cannot—say.</p>
           <div className="landing-actions">
             <button className="start-demo" onClick={onStart}>Start Demo <span aria-hidden="true">↗</span></button>
-            <span className="landing-note">Local prototype · Synthetic fixture only</span>
+            <span className="landing-note">Research prototype · Evidence-led preview</span>
           </div>
           <div className="landing-principle"><span>01</span> Observed detections <b>→</b> grid forecasts <b>→</b> explainable context</div>
         </div>
@@ -39,15 +46,26 @@ export function Landing({ onStart }: LandingProps) {
       </section>
 
       <section className="landing-benchmark" aria-labelledby="benchmark-title">
-        <div className="benchmark-heading"><div><span className="landing-eyebrow">EVIDENCE BEFORE CLAIMS</span><h2 id="benchmark-title">Model benchmark</h2><p>Planned comparisons for the KarhutlaGuard task.</p></div><span className="benchmark-status">RESULTS UNAVAILABLE</span></div>
-        <div className="benchmark-body">
-          <div className="model-list">
-            <div><span className="model-num">01</span><b>CRC Sparse</b><span className="model-role">Primary candidate</span><span className="model-state">PENDING</span></div>
-            <div><span className="model-num">02</span><b>RNN Elman</b><span className="model-role">Planned baseline</span><span className="model-state">PENDING</span></div>
-            <div><span className="model-num">03</span><b>LSTM</b><span className="model-role">Planned baseline</span><span className="model-state">PENDING</span></div>
+        <div className="benchmark-heading">
+          <div><span className="landing-eyebrow">RESEARCH SNAPSHOT · MODEL COMPARISON</span><h2 id="benchmark-title">What the benchmarks tell us</h2>
+            <p>Experiments compare model size and forecasting error across different reservoir / hidden-unit sizes.</p>
           </div>
-          <div className="benchmark-empty"><span className="benchmark-lock">⌁</span><div><b>No measured model results</b><p>Metrics will appear only after reproducible, chronological evaluation on the Indonesia grid-level task. No performance claims are available in this demo.</p></div></div>
+          <span className="benchmark-status">EXPERIMENTAL RESULTS</span>
         </div>
+        <div className="benchmark-overview">
+          <article><span className="benchmark-kicker">MODEL SIZE</span><strong>CRC Sparse is the lightest</strong><p>Across the tested unit sizes, CRC Sparse uses substantially fewer parameters than RNN Elman and LSTM.</p></article>
+          <article><span className="benchmark-kicker">T+1 &amp; T+3</span><strong>Lower error in shorter horizons</strong><p>CRC Sparse records the lowest RMSE throughout the displayed T+1 and T+3 comparisons.</p></article>
+          <article><span className="benchmark-kicker">T+7</span><strong>Performance depends on horizon</strong><p>LSTM has lower RMSE than CRC Sparse in the T+7 results. No single model leads at every horizon.</p></article>
+        </div>
+        <div className="benchmark-chart-grid">
+          {benchmarkCharts.map((chart, index) => (
+            <figure className={index === 0 ? 'benchmark-chart benchmark-chart-wide' : 'benchmark-chart'} key={chart.src}>
+              <figcaption><div><b>{chart.title}</b><span>{chart.caption}</span></div><span className="chart-index">0{index + 1}</span></figcaption>
+              <img src={chart.src} alt={chart.title + ' benchmark chart'} loading={index === 0 ? 'eager' : 'lazy'} />
+            </figure>
+          ))}
+        </div>
+        <p className="benchmark-method-note">These plots summarize the supplied benchmark experiments. They are research comparisons, not proof of operational forecasting performance on live national data; results should be interpreted within the tested datasets and configurations.</p>
       </section>
       <footer className="landing-footer"><span>KARHUTLAGUARD <i>·</i> HACKATHON MVP</span><span>Prototype only · No operational forecasts</span></footer>
     </main>
