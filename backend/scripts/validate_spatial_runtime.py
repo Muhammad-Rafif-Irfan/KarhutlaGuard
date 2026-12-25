@@ -138,8 +138,11 @@ def main() -> None:
     data_root = resolve_data_root(args.source)
     report = validate_runtime_data(data_root, allow_standalone_year=args.allow_standalone_year)
     print(json.dumps(report, indent=2))
-    print("\nSet this environment variable in the API runtime:")
-    print(f"KARHUTLAGUARD_SPATIAL_DATA_DIR={data_root}")
+    if report["api_runtime_ready"]:
+        print("\nSet this environment variable in the API runtime:")
+        print(f"KARHUTLAGUARD_SPATIAL_DATA_DIR={data_root}")
+    else:
+        print("\nStandalone dataset validated for forecasting only; it is not an API runtime bundle.")
 
 
 if __name__ == "__main__":
