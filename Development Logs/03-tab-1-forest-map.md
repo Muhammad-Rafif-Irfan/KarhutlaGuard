@@ -45,3 +45,14 @@ Integrasikan layer hanya setelah sumber valid tersedia; tambahkan filter tanggal
 - Backend tests cover the missing-artifact state and a one-month pilot state. CI for commit `ef3170e` completed successfully across backend, frontend, CRC, and spatial preprocessing jobs.
 - Frontend integration commits `6266bff` and `4cce4f0` are pushed. CI run `51680884462` was queued at the time of this update.
 - Next: make the artifact install/mount path explicit in deployment, then add a real vector/grid endpoint and MapLibre fill layer only after the generated GeoPackage and panel schema are validated.
+
+
+## Spatial grid and daily cell detail — 2026-12-25
+
+- Added `GET /api/spatial/grid?bbox=minLon,minLat,maxLon,maxLat` to return viewport-filtered GeoJSON from the generated GeoPackage. The endpoint validates WGS84 bounds and limits responses to 5,000 features.
+- Connected the MapLibre map to the real 5 km target-grid polygons. Requests are made at zoom level 4 or higher and stale viewport responses are ignored.
+- Clicking a cell now requests `GET /api/spatial/cell/{grid_id}`. The API reads only the selected cell/date row from the matching monthly Parquet panel using PyArrow filters; the date defaults to the panel's latest date.
+- The selected-cell panel shows daily FIRMS coverage/count, ERA5-Land daily features, and any available static peatland/WorldCover attributes. Missing values remain missing; FIRMS zero counts are only meaningful when `firms_covered` is true.
+- Readiness now reports the grid map layer independently from daily panel availability, so the map can still work when only the GeoPackage is installed.
+- The API runtime must mount the generated artifacts under `KARHUTLAGUARD_SPATIAL_DATA_DIR` (default: `backend/data/processed` relative to the repository root). CI artifacts are not automatically deployed to the API runtime.
+- Data interpretation remains constrained: FIRMS rows are VIIRS thermal-anomaly detections, ERA5-Land values retain native source-resolution provenance, peat attributes are harmonized/area-weighted, and WorldCover is static 2021 sampled composition.
