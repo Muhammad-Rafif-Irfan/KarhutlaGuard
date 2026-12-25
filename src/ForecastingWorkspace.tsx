@@ -96,20 +96,20 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
           },
         })
       }
+      map.on('click', 'forecast-results-circles', event => {
+        const feature = event.features?.[0]
+        if (!feature?.properties) return
+        const properties = feature.properties
+        const count = Number(properties.hotspot_count_prediction)
+        new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
+          .setLngLat(event.lngLat)
+          .setText(`${String(properties.grid_id || 'Grid cell')} · ${Number.isFinite(count) ? count.toFixed(3) : '—'} estimated detections · ${String(properties.target_date || '')}`)
+          .addTo(map)
+      })
+      map.on('mouseenter', 'forecast-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'forecast-results-circles', () => { map.getCanvas().style.cursor = '' })
       setMapReady(true)
     })
-    map.on('click', 'forecast-results-circles', event => {
-      const feature = event.features?.[0]
-      if (!feature?.properties) return
-      const properties = feature.properties
-      const count = Number(properties.hotspot_count_prediction)
-      new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
-        .setLngLat(event.lngLat)
-        .setText(`${String(properties.grid_id || 'Grid cell')} · ${Number.isFinite(count) ? count.toFixed(3) : '—'} estimated detections · ${String(properties.target_date || '')}`)
-        .addTo(map)
-    })
-    map.on('mouseenter', 'forecast-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'forecast-results-circles', () => { map.getCanvas().style.cursor = '' })
     return () => {
       map.remove()
       mapRef.current = null
