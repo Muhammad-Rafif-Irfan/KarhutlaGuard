@@ -128,3 +128,17 @@
 .spatial-cell-detail b { color:#34483b; font-size:12px; }
 .spatial-cell-detail small,.spatial-cell-detail span { color:#7b887e; font-size:10px; }
 .spatial-cell-detail strong { color:#435849; font-size:11px; font-weight:600; }
+
+
+.spatial-cell-data-status { padding:10px 16px; border-top:1px solid #e8ece6; color:#64756a; font-size:11px; }
+.spatial-cell-data-error { color:#9a553f; }
+.spatial-cell-panel { padding:13px 16px 15px; border-top:1px solid #e8ece6; background:#fbfcfa; }
+.spatial-cell-panel-head { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:10px; color:#435849; font-size:11px; }
+.spatial-cell-panel-head span { color:#7b887e; }
+.spatial-cell-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.spatial-cell-values > div { display:flex; flex-direction:column; gap:4px; min-width:0; padding:9px; background:#fff; border:1px solid #edf0eb; border-radius:7px; }
+.spatial-cell-values span { color:#7b887e; font-size:10px; text-transform:capitalize; }
+.spatial-cell-values strong { color:#435849; font-size:12px; overflow-wrap:anywhere; }
+.spatial-cell-values small { color:#8a958d; font-size:9px; }
+.spatial-cell-source-notes { margin-top:10px; color:#7b887e; font-size:10px; }
+.spatial-cell-source-notes p { margin:4px 0; }
