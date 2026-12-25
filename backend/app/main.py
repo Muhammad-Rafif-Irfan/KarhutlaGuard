@@ -95,13 +95,32 @@ def observations():
 
 @app.get("/api/forecast/horizons")
 def horizons():
-    return {"items": [{"horizon": h, "status": "pending", "supported": False} for h in ("T+1", "T+3", "T+7")]}
+    snapshot = _read_forecast_snapshot()
+    available = {
+        item.get("horizon") for item in (snapshot or {}).get("predictions", [])
+        if isinstance(item, dict)
+    }
+    return {"items": [
+        {"horizon": horizon, "status": "research_preview" if horizon in available else "pending",
+         "supported": horizon in available}
+        for horizon in ("T+1", "T+3", "T+7")
+    ]}
 
 
-@app.get("/api/forecast/latest", response_model=ForecastResponse)
+@app.get("/api/forecast/latest")
 def latest_forecast():
-    return ForecastResponse()
-
+    snapshot = _read_forecast_snapshot()
+    if snapshot is None:
+        return ForecastResponse()
+    return {
+        "type": "predicted",
+        "status": "research_preview",
+        "operational": False,
+        "records": snapshot["predictions"],
+        "message": "Bounded CRC Sparse research preview only; not an operational forecast.",
+        "snapshot_id": snapshot["snapshot_id"],
+        "model_version": snapshot["model_version"],
+    }
 
 @app.post("/api/scenario", response_model=ScenarioResponse)
 def scenario(request: ScenarioRequest):
@@ -339,6 +358,9 @@ def forecast_grid(
         import geopandas as gpd
         import pandas as pd
         grid = gpd.read_file(grid_path, bbox=bounds)
+        if "grid_id" not in grid.columns:
+            raise ValueError("The spatial grid has no grid_id field.")
+        grid["grid_id"] = grid["grid_id"].astype(str)
         if grid.crs is None:
             raise ValueError("The spatial grid has no CRS.")
         if grid.crs.to_string() != "EPSG:4326":
@@ -347,7 +369,9 @@ def forecast_grid(
         if forecast.empty or forecast.duplicated("grid_id").any():
             raise ValueError("The snapshot contains duplicate or empty grid predictions for this horizon.")
         joined = grid.merge(forecast, on="grid_id", how="inner")
-        joined = joined.sort_values("grid_id").head(limit)
+        joined = joined.sort_values("grid_id")
+        truncated = len(joined) > limit
+        joined = joined.head(limit)
         properties = [
             column for column in (
                 "grid_id", "grid_col", "grid_row", "cell_size_m", "cell_area_km2",
@@ -369,7 +393,7 @@ def forecast_grid(
         "horizon": horizon,
         "origin_date": snapshot.get("origin_date"),
         "feature_count": len(geojson["features"]),
-        "truncated": len(joined) > limit,
+        "truncated": truncated,
         "features": geojson["features"],
         "semantics": {
             "hotspot_count_prediction": "CRC Sparse estimate of next-horizon FIRMS thermal-anomaly detections; not a confirmed-fire count or risk probability.",

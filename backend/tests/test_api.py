@@ -480,3 +480,45 @@ def test_spatial_readiness_reports_grid_layer_without_daily_panel(monkeypatch, t
     assert payload["grid_available"] is True
     assert payload["panel_available"] is False
     assert payload["map_layer_available"] is True
+
+
+def test_forecast_grid_joins_snapshot_records_to_target_cell_geometry(monkeypatch, tmp_path):
+    import json
+    import geopandas as gpd
+    from shapely.geometry import box
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    forecast_dir = tmp_path / "forecasts"
+    forecast_dir.mkdir()
+    (forecast_dir / "latest.json").write_text(json.dumps({
+        "schema_version": 1,
+        "snapshot_id": "map-preview",
+        "created_at": "2026-12-25T00:00:00+00:00",
+        "model_version": "crc-sparse-spatial-preview-v1",
+        "horizons": ["T+1"],
+        "predictions": [{
+            "grid_id": "g1", "horizon": "T+1", "origin_date": "2025-12-30",
+            "target_date": "2025-12-31", "hotspot_count_prediction": 2.5,
+        }],
+    }), encoding="utf-8")
+    grid_path = tmp_path / "indonesia_grid_5km.gpkg"
+    grid_path.touch()
+    grid = gpd.GeoDataFrame(
+        {"grid_id": ["g1"], "grid_col": [1], "grid_row": [2]},
+        geometry=[box(100.0, 0.0, 100.05, 0.05)], crs="EPSG:4326",
+    )
+    monkeypatch.setattr(gpd, "read_file", lambda *args, **kwargs: grid)
+
+    response = client.get("/api/forecast/grid", params={
+        "bbox": "99.9,-0.1,100.1,0.1", "horizon": "T+1",
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "research_preview"
+    assert payload["operational"] is False
+    assert payload["feature_count"] == 1
+    feature = payload["features"][0]
+    assert feature["properties"]["grid_id"] == "g1"
+    assert feature["properties"]["hotspot_count_prediction"] == 2.5
+    assert feature["geometry"]["type"] == "Polygon"

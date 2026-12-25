@@ -79,7 +79,7 @@ The command selects eligible grid cells with complete contiguous history, fits t
 
 `runtime/spatial/forecasts/latest.json`
 
-Run the generator in the same Python environment that has the repository's ML dependencies installed. It does not modify the source panel or commit generated forecasts. The mounted API reads the snapshot on the next request; no container rebuild is needed.
+Install the generator dependencies first with `pip install -r ML/CRC/requirements.txt`, then run it from the repository root. It does not modify the source panel or commit generated forecasts. The mounted API reads the snapshot on the next request; no container rebuild is needed.
 
 Open the Forest Fire Map page, zoom to the selected area, then enable **Forecast overlay** and choose T+1, T+3, or T+7. The Forecasting page shows snapshot coverage and retrospective holdout metrics.
 

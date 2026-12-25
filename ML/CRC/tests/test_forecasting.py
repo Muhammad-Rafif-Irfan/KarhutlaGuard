@@ -192,3 +192,8 @@ def test_shared_reservoir_matches_independent_initialization_for_each_grid():
                                                    spectral_radius=0.7)
     assert np.allclose(shared_first, independent_first)
     assert np.allclose(shared_second, independent_second)
+
+
+def test_spatial_forecast_generator_module_imports():
+    from ML.CRC import generate_spatial_forecast
+    assert callable(generate_spatial_forecast.main)

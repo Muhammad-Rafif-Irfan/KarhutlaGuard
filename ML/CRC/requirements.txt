@@ -4,3 +4,4 @@ scikit-learn
 # Optional: install pyarrow to read Parquet inputs; CSV needs no extra dependency.
 # pyarrow
 pyarrow>=14
+geopandas>=1.0,<2

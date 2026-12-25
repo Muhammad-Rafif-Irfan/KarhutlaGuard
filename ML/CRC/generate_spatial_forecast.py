@@ -39,6 +39,11 @@ def main() -> None:
     peat_meta = spatial_dir / "peat_grid_5km.parquet.meta.json"
     if not manifest_path.is_file() or not grid_path.is_file():
         raise FileNotFoundError("Install the spatial runtime artifact before generating forecasts.")
+    validator = repo_root / "backend" / "scripts" / "validate_spatial_runtime.py"
+    subprocess.run(
+        [sys.executable, str(validator), "--source", str(spatial_dir)],
+        cwd=repo_root, check=True,
+    )
     if args.max_grids < 1 or not 0.5 <= args.train_fraction < 1:
         raise ValueError("--max-grids must be positive and --train-fraction must be in [0.5, 1).")
     west, south, east, north = args.bbox
@@ -71,6 +76,7 @@ def main() -> None:
     predictions["target_date"] = pd.to_datetime(predictions.target_date).dt.strftime("%Y-%m-%d")
     for column in ("holdout_start", "holdout_end"):
         metrics[column] = pd.to_datetime(metrics[column]).dt.strftime("%Y-%m-%d")
+    metrics = metrics.astype(object).where(pd.notna(metrics), None)
     latest_origin = max(predictions["origin_date"])
     snapshot = {
         "schema_version": 1,
