@@ -1,0 +1,85 @@
+name: Publish 2026 runtime artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      spatial_run_id:
+        description: "Successful spatial-data-2026-extension run ID"
+        required: true
+        default: "51827078143"
+        type: string
+      forecast_run_id:
+        description: "Successful Spatial forecast 2026 run ID"
+        required: true
+        default: "51864808974"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: publish-2026-runtime-artifacts
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: "Extract only runtime files and republish"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download standalone spatial dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: karhutlaguard-spatial-dataset-2026
+          run-id: ${{ inputs.spatial_run_id }}
+          github-token: ${{ github.token }}
+          path: runtime-input/spatial
+
+      - name: Download existing forecast artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: karhutlaguard-forecast-2026
+          run-id: ${{ inputs.forecast_run_id }}
+          github-token: ${{ github.token }}
+          path: runtime-input/forecast
+
+      - name: Verify required runtime files
+        run: |
+          test -s runtime-input/spatial/indonesia_grid_5km.gpkg
+          test -s runtime-input/forecast/latest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("runtime-input/forecast/latest.json")
+          snapshot = json.loads(path.read_text())
+          required = {"schema_version", "snapshot_id", "model_version", "predictions", "horizons"}
+          if not required.issubset(snapshot) or snapshot["schema_version"] != 1:
+              raise SystemExit("Forecast snapshot schema is invalid")
+          if not snapshot["predictions"]:
+              raise SystemExit("Forecast snapshot contains no predictions")
+          print({
+              "origin_date": snapshot.get("origin_date"),
+              "grid_count": snapshot.get("grid_count"),
+              "prediction_count": snapshot.get("prediction_count"),
+              "operational": snapshot.get("operational", False),
+          })
+          PY
+
+      - name: Publish lightweight runtime grid
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-grid-2026-runtime
+          path: runtime-input/spatial/indonesia_grid_5km.gpkg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Publish lightweight forecast snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-forecast-2026-runtime
+          path: runtime-input/forecast/latest.json
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
