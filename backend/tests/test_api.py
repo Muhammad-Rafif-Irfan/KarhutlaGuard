@@ -179,7 +179,73 @@ def test_spatial_readiness_marks_one_month_panel_as_pilot(monkeypatch, tmp_path)
     assert payload["available"] is False
     assert payload["grid_cells"] == 83694
     assert payload["months_available"] == ["2024-01"]
+    assert payload["missing_months"][0] == "2024-02"
+    assert payload["date_range_complete"] is False
     assert payload["map_layer_available"] is True
+
+
+def test_spatial_readiness_requires_all_monthly_files_not_only_manifest_entries(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (tmp_path / "indonesia_grid_5km.gpkg").write_bytes(b"test-grid-placeholder")
+    monthly_outputs = []
+    for year in (2024, 2025):
+        for month in range(1, 13):
+            month_key = f"{year}-{month:02d}"
+            filename = f"karhutlaguard_grid_daily_{month_key}.parquet"
+            monthly_outputs.append({"month": month_key, "file": filename})
+            if month_key != "2025-12":
+                (model_dir / filename).write_bytes(b"test-parquet-placeholder")
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "grid_cells": 83694,
+        "date_range": ["2024-01-01", "2025-12-31"],
+        "monthly_outputs": monthly_outputs,
+        "peat_features_included": True,
+        "worldcover_features_included": True,
+    }), encoding="utf-8")
+
+    payload = client.get("/api/spatial/readiness").json()
+    assert payload["status"] == "pilot_available"
+    assert payload["available"] is False
+    assert payload["missing_months"] == []
+    assert payload["missing_monthly_files"] == ["2025-12"]
+    assert payload["date_range_complete"] is True
+
+
+def test_spatial_readiness_accepts_complete_2024_2025_panel(monkeypatch, tmp_path):
+    import json
+    import app.main as api
+
+    monkeypatch.setattr(api, "SPATIAL_DATA_DIR", tmp_path)
+    model_dir = tmp_path / "model_dataset"
+    model_dir.mkdir()
+    (tmp_path / "indonesia_grid_5km.gpkg").write_bytes(b"test-grid-placeholder")
+    monthly_outputs = []
+    for year in (2024, 2025):
+        for month in range(1, 13):
+            month_key = f"{year}-{month:02d}"
+            filename = f"karhutlaguard_grid_daily_{month_key}.parquet"
+            monthly_outputs.append({"month": month_key, "file": filename})
+            (model_dir / filename).write_bytes(b"test-parquet-placeholder")
+    (model_dir / "manifest.json").write_text(json.dumps({
+        "grid_cells": 83694,
+        "date_range": ["2024-01-01", "2025-12-31"],
+        "monthly_outputs": monthly_outputs,
+        "peat_features_included": True,
+        "worldcover_features_included": True,
+    }), encoding="utf-8")
+
+    payload = client.get("/api/spatial/readiness").json()
+    assert payload["status"] == "available"
+    assert payload["available"] is True
+    assert payload["months_available"] == [item["month"] for item in monthly_outputs]
+    assert payload["missing_months"] == []
+    assert payload["missing_monthly_files"] == []
+    assert payload["date_range_complete"] is True
 
 
 def test_spatial_grid_endpoint_returns_bbox_limited_geojson(monkeypatch, tmp_path):
