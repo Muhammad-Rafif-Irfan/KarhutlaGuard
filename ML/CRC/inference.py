@@ -5,7 +5,8 @@ import pickle
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import BayesianRidge
+from sklearn.linear_model import Ridge
+from .best_benchmark_configs import BEST_CONFIGS
 from .crc_sparse import crc_stateful_features
 from .preprocessing import validate_daily_data, feature_columns
 
@@ -28,7 +29,7 @@ def _scale(values, lo, hi):
     return out
 
 
-def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=64, seed=42):
+def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=None, seed=42):
     data = validate_daily_data(frame)
     cols = feature_columns(data)
     grids = [g for _, g in data.groupby("grid_id", sort=False)]
@@ -43,12 +44,18 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=64, seed=42):
         raise ValueError("training hotspot_count must vary")
     models = {}
     for h in HORIZONS:
+        config = dict(BEST_CONFIGS["CRC Sparse"][h])
+        model_units = int(units if units is not None else config["units"])
         fx, fy = [], []
         for group in grids:
             vals = _log1p_count_and_hydro(group[cols].to_numpy(float), cols)
             scaled = _scale(vals, lo, hi)
             # Repeat terminal observation only to emit the feature driven by the final real row.
-            emitted, _ = crc_stateful_features(np.vstack([scaled, scaled[-1]]), units, seed, True)
+            emitted, _ = crc_stateful_features(
+                np.vstack([scaled, scaled[-1]]), units=model_units, seed=seed, sparse=True,
+                density=config["density"], spectral_radius=config["spectral_radius"],
+                input_scale=config["input_scale"], leak_rate=config["leak_rate"],
+            )
             for t in range(1, len(group)-h):
                 target_i = t + h
                 if group.date.iloc[target_i] > train_end_date:
@@ -57,9 +64,9 @@ def fit_models(frame: pd.DataFrame, train_fraction=0.8, units=64, seed=42):
                 fy.append(scaled[target_i, 0])
         if not fx:
             raise ValueError(f"insufficient training samples for T+{h}")
-        readout = BayesianRidge().fit(np.asarray(fx), np.asarray(fy))
+        readout = Ridge(alpha=float(config["ridge_alpha"])).fit(np.asarray(fx), np.asarray(fy))
         models[h] = {"readout": readout, "lo": lo, "hi": hi, "columns": cols,
-                     "units": units, "seed": seed, "horizon": h,
+                     "units": model_units, "seed": seed, "horizon": h, "config": config,
                      "supported": False, "status": "pending", "evaluation_mode": "rolling-origin chronological holdout",
                      "train_end_date": pd.Timestamp(train_end_date)}
     return models
@@ -72,7 +79,12 @@ def predict_models(frame: pd.DataFrame, models):
         for h, model in sorted(models.items()):
             vals = _log1p_count_and_hydro(group[model["columns"]].to_numpy(float), model["columns"])
             scaled = _scale(vals, model["lo"], model["hi"])
-            emitted, _ = crc_stateful_features(np.vstack([scaled, scaled[-1]]), model["units"], model["seed"], True)
+            config = model["config"]
+            emitted, _ = crc_stateful_features(
+                np.vstack([scaled, scaled[-1]]), units=model["units"], seed=model["seed"], sparse=True,
+                density=config["density"], spectral_radius=config["spectral_radius"],
+                input_scale=config["input_scale"], leak_rate=config["leak_rate"],
+            )
             t = len(group) - 1
             pred_scaled = model["readout"].predict(emitted[t:t+1])[0]
             log_pred = (pred_scaled + 1) * (model["hi"][0] - model["lo"][0]) / 2 + model["lo"][0]
@@ -163,7 +175,7 @@ def main():
     parser.add_argument("--holdout-predictions", default="crc_holdout_predictions.csv")
     parser.add_argument("--evaluation", default="crc_holdout_metrics.csv")
     parser.add_argument("--train-fraction", type=float, default=.8)
-    parser.add_argument("--units", type=int, default=64)
+    parser.add_argument("--units", type=int, default=None, help="Override tuned per-horizon CRC unit counts")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     source = Path(args.input)

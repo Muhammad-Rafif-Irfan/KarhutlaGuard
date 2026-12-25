@@ -90,6 +90,10 @@ def test_fit_predict_keeps_all_horizons_pending():
     predictions = predict_models(frame, models)
     assert set(models) == {1, 3, 7}
     assert all(m["status"] == "pending" and not m["supported"] for m in models.values())
+    from sklearn.linear_model import Ridge
+    from ML.CRC.best_benchmark_configs import BEST_CONFIGS
+    assert all(isinstance(m["readout"], Ridge) for m in models.values())
+    assert all(m["config"] == BEST_CONFIGS["CRC Sparse"][h] for h, m in models.items())
     assert set(predictions.horizon) == {"T+1", "T+3", "T+7"}
     assert len(predictions) == 2 * 3
     assert predictions.groupby(["grid_id", "horizon"]).size().eq(1).all()
