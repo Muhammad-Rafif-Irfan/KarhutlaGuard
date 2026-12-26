@@ -288,8 +288,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
             <strong>{value.toFixed(2)}</strong>
           </button>
         })}</div>}
-        {grid && }
-      </aside>
+              </aside>
     </section>
 
     
