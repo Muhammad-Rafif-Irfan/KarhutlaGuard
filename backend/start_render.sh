@@ -11,18 +11,18 @@ echo "[KarhutlaGuard] Startup script entered."
 echo "[KarhutlaGuard] Runtime data directory: $DATA_DIR"
 echo "[KarhutlaGuard] Render port: $APP_PORT"
 
-if [ ! -s "$DATA_DIR/indonesia_grid_5km.gpkg" ] || [ ! -s "$DATA_DIR/forecasts/latest.json" ]; then
+if [ ! -s "$DATA_DIR/indonesia_grid_5km.gpkg" ] || [ ! -s "$DATA_DIR/forecasts/latest.json" ] || [ ! -s "$DATA_DIR/model_dataset/manifest.json" ]; then
   if [ -z "${KARHUTLAGUARD_GITHUB_TOKEN:-}" ]; then
     echo "[KarhutlaGuard] KARHUTLAGUARD_GITHUB_TOKEN is required to install the 2026 runtime artifacts." >&2
     exit 1
   fi
-  echo "[KarhutlaGuard] Installing published 2026 forecast artifacts into $DATA_DIR"
+  echo "[KarhutlaGuard] Installing published 2026 grid, forecast, and daily-panel artifacts into $DATA_DIR"
   python /app/backend/scripts/install_forecast_artifacts.py \
     --spatial-run-id "$SPATIAL_RUN_ID" \
     --forecast-run-id "$FORECAST_RUN_ID" \
     --output-dir "$DATA_DIR"
 else
-  echo "[KarhutlaGuard] Runtime grid and forecast files already exist; skipping artifact download."
+  echo "[KarhutlaGuard] Runtime grid, forecast, and daily panel already exist; skipping artifact download."
 fi
 
 echo "[KarhutlaGuard] Checking that the FastAPI application can be imported..."
