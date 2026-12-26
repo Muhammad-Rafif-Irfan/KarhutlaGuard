@@ -250,9 +250,9 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       <div className="forecast-controls">
         <label>Horizon
           <select value={horizon} onChange={event => { setHorizon(event.target.value as ForecastHorizon); setGrid(null); setGridError('') }}>
-            <option value="T+1">T+1 · 1 hari</option>
-            <option value="T+3">T+3 · 3 hari</option>
-            <option value="T+7">T+7 · 7 hari</option>
+            <option value="T+1">T+1 · 1 day</option>
+            <option value="T+3">T+3 · 3 days</option>
+            <option value="T+7">T+7 · 7 days</option>
           </select>
         </label>
         <button type="button" className="forecast-run-button" onClick={runForecast} disabled={!readiness?.forecast_available || gridLoading}>
@@ -261,7 +261,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
         {grid && <span className="forecast-result-meta">{grid.feature_count.toLocaleString()} grid · {grid.horizon} · origin {grid.origin_date || '—'}</span>}
       </div>
       {gridError && <div className="catalog-message catalog-error">{gridError}</div>}
-      {!readiness?.forecast_available && <div className="catalog-footnote">Snapshot belum terpasang pada runtime API. Artifact GitHub Actions tidak otomatis tersedia untuk backend.</div>}
+      {!readiness?.forecast_available && <div className="catalog-footnote">Forecast data is temporarily unavailable.</div>}
     </section>
 
     <ManualCrcUpload onResult={setManualForecast} />
@@ -273,18 +273,18 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           <span className="source-status">{grid ? grid.horizon : 'SELECT A PERIOD'}</span>
         </div>
         <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
-        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse · rendah ke tinggi {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} areas · {manualForecast?.predictions.length ?? 0} user forecasts</span></div>
+        <div className="map-legend"><i className="forecast-legend" /> National outlook · lower to higher activity {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#6d8d72',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} areas · {manualForecast?.predictions.length ?? 0} user forecasts</span></div>
         
       </div>
       <aside className="panel forecast-areas-panel">
         <div className="panel-head"><div><h2>Areas to watch</h2><p>Locations with the highest estimated activity.</p></div></div>
-        {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Pilih horizon lalu klik Run Forecast atau tambahkan hotspot manual dari halaman Forest Fire Map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · persistence assumption · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
+        {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Choose a forecast period and update the map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · persistence assumption · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
         {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => {
           const [longitude, latitude] = feature.geometry.coordinates
           const value = feature.properties.hotspot_count_prediction ?? 0
           return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}>
             <span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span>
-            <span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>Grid {feature.properties.grid_id || '—'} · target {feature.properties.target_date || '—'}</small></span>
+            <span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span>
             <strong>{value.toFixed(2)}</strong>
           </button>
         })}</div>}
