@@ -171,6 +171,10 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
       <span className="unavailable-pill">RESEARCH PREVIEW ONLY</span>
     </div>
 
+    <section className="forecast-hero-strip">
+      <div><span className="landing-eyebrow">A CLEARER VIEW OF THE NEXT FEW DAYS</span><h2>Explore where model estimates are concentrated.</h2><p>Compare three forecast horizons, inspect eligible grid cells, and keep uncertainty and coverage limits visible as you explore.</p></div>
+      <div className="forecast-tree-mark" aria-hidden="true">♣</div>
+    </section>
     <section className="panel forecast-intro">
       <div className="forecast-symbol">⌁</div>
       <div>
