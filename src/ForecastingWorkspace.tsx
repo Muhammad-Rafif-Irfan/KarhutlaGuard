@@ -39,7 +39,10 @@ type ForecastReadiness = {
   limitations?: string[]
 }
 
+type ManualHotspot = { id: string; latitude: number; longitude: number; note: string; recordedAt: string; source: string; confidence: string; frp: number | null; brightness: number | null; airTemperature: number | null; humidity: number | null; windSpeed: number | null; windDirection: number | null; rainfall24h: number | null; landCover: string; status: string }
+
 type Props = {
+  temporaryHotspots: ManualHotspot[]
   readiness: ForecastReadiness | null
   loading: boolean
   error: string
@@ -49,7 +52,7 @@ type Props = {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
 const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] as ForecastFeature[] }
 
-export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Props) {
+export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, error, onRetry }: Props) {
   const [horizon, setHorizon] = React.useState<ForecastHorizon>('T+1')
   const [grid, setGrid] = React.useState<ForecastGrid | null>(null)
   const [gridLoading, setGridLoading] = React.useState(false)
@@ -81,6 +84,10 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
       }
     })
     map.on('load', () => {
+      if (!map.getSource('manual-scenario')) {
+        map.addSource('manual-scenario', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        map.addLayer({ id: 'manual-scenario-circles', type: 'circle', source: 'manual-scenario', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 6, 6, 10], 'circle-color': '#8b5bb5', 'circle-opacity': 0.88, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
       if (!map.getSource('forecast-results')) {
         map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
         map.addLayer({
@@ -116,6 +123,13 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
       setMapReady(false)
     }
   }, [])
+
+  React.useEffect(() => {
+    if (!mapReady) return
+    const source = mapRef.current?.getSource('manual-scenario') as maplibregl.GeoJSONSource | undefined
+    const features = temporaryHotspots.map(point => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [point.longitude, point.latitude] as [number, number] }, properties: { id: point.id, note: point.note || 'Manual hotspot', scenario: 'persistence_assumption', horizon } }))
+    source?.setData({ type: 'FeatureCollection', features })
+  }, [temporaryHotspots, horizon, mapReady])
 
   React.useEffect(() => {
     if (!mapReady || !grid) return
@@ -196,6 +210,7 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
       ))}
     </div>
 
+    {temporaryHotspots.length > 0 && <section className="panel manual-scenario-panel"><div className="panel-head"><div><h2>Temporary hotspot scenario</h2><p>{temporaryHotspots.length} user-entered observation(s) are projected into the selected horizon under a simple persistence assumption.</p></div><span className="source-status">SESSION ONLY</span></div><div className="manual-scenario-summary"><strong>{temporaryHotspots.length} <small>input points</small></strong><strong>{horizon} <small>scenario horizon</small></strong><strong>{temporaryHotspots.filter(point => point.status === "verified").length} <small>marked verified by user</small></strong></div><p className="catalog-footnote">Purple markers represent the same user-entered coordinates carried forward as a persistence scenario. This is not a CRC Sparse inference, fire-spread simulation, risk probability, or independently verified forecast. Environmental fields are retained as scenario context only; they do not modify the published model output.</p></section>}
     <section className="panel forecast-run-panel">
       <div className="forecast-run-head">
         <div>
@@ -233,7 +248,7 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
       </div>
       <aside className="panel forecast-areas-panel">
         <div className="panel-head"><div><h2>Area dengan estimasi tertinggi</h2><p>Urutan berdasarkan jumlah deteksi yang diprediksi.</p></div></div>
-        {!grid && <div className="catalog-message">Pilih horizon lalu klik Run Forecast untuk memuat hasil.</div>}
+        {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Pilih horizon lalu klik Run Forecast atau tambahkan hotspot manual dari halaman Forest Fire Map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · persistence assumption · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
         {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => {
           const [longitude, latitude] = feature.geometry.coordinates
           const value = feature.properties.hotspot_count_prediction ?? 0
@@ -243,7 +258,7 @@ export function ForecastingWorkspace({ readiness, loading, error, onRetry }: Pro
             <strong>{value.toFixed(3)}</strong>
           </button>
         })}</div>}
-        {grid && <div className="catalog-footnote">Nilai adalah estimasi jumlah deteksi anomali termal VIIRS, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko.</div>}
+        {grid && <div className="catalog-footnote">Nilai CRC Sparse adalah estimasi jumlah deteksi anomali termal VIIRS, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko. Marker manual ditampilkan terpisah sebagai skenario persistensi.</div>}
       </aside>
     </section>
 
