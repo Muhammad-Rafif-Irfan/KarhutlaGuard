@@ -908,7 +908,7 @@ def what_if_forecast(request: WhatIfForecastRequest):
         "comparison": comparison,
         "limitations": [
             "Single grid cell only; not a national spatial rerun.",
-            "Baseline and scenario are separately fitted CRC Sparse models using the same grid history.",
+            "Baseline and scenario are two deterministic CRC Sparse inference runs using the same grid history and frozen configuration; only the final observed-day environmental input differs.",
             "Scenario modifies only the final observed day's temperature and precipitation inputs.",
             "FIRMS values are VIIRS thermal-anomaly detections, not confirmed fires.",
             "This is model sensitivity analysis, not a causal estimate or operational forecast.",
