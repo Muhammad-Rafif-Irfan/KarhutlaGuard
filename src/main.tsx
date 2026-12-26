@@ -289,7 +289,7 @@ function App() {
       map.addLayer({ id: 'province-boundary-lines', type: 'line', source: 'province-boundaries', paint: { 'line-color': '#6e8975', 'line-width': 0.8, 'line-opacity': 0.7 } })
       map.addLayer({ id: 'firms-detection-circles', type: 'circle', source: 'firms-detections', paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3, 7, 6],
-        'circle-color': ['match', ['get', 'satellite'], 'NOAA-20', '#d97745', 'NOAA-21', '#347e91', '#8b765b'],
+        'circle-color': ['match', ['get', 'satellite'], 'NOAA-20', '#d97745', 'NOAA-21', '#668c5b', '#8b765b'],
         'circle-opacity': 0.82, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 0.7
       } })
       map.addSource('temporary-hotspots', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
