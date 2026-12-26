@@ -418,3 +418,13 @@ body{background:#f2f5ef}
 .manual-hotspot-panel{margin-top:18px;padding:24px}
 .province-summary{margin-top:18px;padding:24px}
 @media(max-width:720px){.map-canvas{height:56vh;min-height:340px}}
+
+/* Scenario map is the primary visual; controls follow below at full width. */
+.whatif-output-grid{display:block;width:100%;margin:0 0 22px}
+.whatif-output-map{width:100%;max-width:none;margin:0}
+.whatif-output-map .maplibre-mount,.whatif-output-map .map-container{width:100%;min-height:460px}
+.whatif-output-map .maplibre-mount{height:min(62vh,620px)}
+.whatif-panel{width:100%}
+.whatif-panel .whatif-controls,.whatif-panel .whatif-baseline-compare{width:100%}
+.insight-story p{line-height:1.75}
+@media(max-width:720px){.whatif-output-map .maplibre-mount{height:52vh;min-height:340px}}
