@@ -409,3 +409,12 @@ body{background:#f2f5ef}
 @media(max-width:720px){.forecast-map-canvas-large{height:55vh;min-height:340px}.forecast-areas-below .forecast-area-list{grid-template-columns:1fr}}
 .map-layout{grid-template-columns:minmax(0,1fr)}
 .map-layout>.summary-panel{display:none}
+
+/* Map-first workspace layout */
+.map-layout{grid-template-columns:minmax(0,1fr)}
+.map-layout>.summary-panel{display:none}
+.map-panel{width:100%}
+.map-canvas{height:min(66vh,680px);min-height:440px}
+.manual-hotspot-panel{margin-top:18px;padding:24px}
+.province-summary{margin-top:18px;padding:24px}
+@media(max-width:720px){.map-canvas{height:56vh;min-height:340px}}
