@@ -39,4 +39,4 @@ The deployed 2026 snapshot has been reported as `research_preview`, with `foreca
 
 ## Current source of truth
 
-Use this status page for the current product state. Detailed data provenance belongs in `data/README.md` and `data/manifest.json`; API/runtime setup belongs in `docs/DEPLOYMENT.md` and `backend/SPATIAL_RUNTIME_INSTALL.md`. Older implementation notes in `Development Logs/` are historical snapshots and may describe earlier states.
+Use this status page for the current product state. Detailed data provenance belongs in `data/README.md` and `data/manifest.json`; API/runtime setup belongs in `docs/DEPLOYMENT.md` and `backend/SPATIAL_RUNTIME_INSTALL.md`.
