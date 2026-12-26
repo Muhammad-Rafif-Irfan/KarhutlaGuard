@@ -493,7 +493,7 @@ function App() {
     }
     const optionalNumber = (value: string) => value.trim() === '' ? null : Number(value)
     const numericFields = [['FRP', manualFrp, 0, 100000], ['Brightness temperature', manualBrightness, 150, 500], ['Suhu udara', manualAirTemperature, -10, 60], ['Kelembapan', manualHumidity, 0, 100], ['Kecepatan angin', manualWindSpeed, 0, 100], ['Arah angin', manualWindDirection, 0, 360], ['Curah hujan', manualRainfall, 0, 2000]] as const
-    const invalid = numericFields.find(([label, value, min, max]) => value.trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < min || Number(value) > max))
+    const invalid = numericFields.find(field => field[1].trim() !== '' && (!Number.isFinite(Number(field[1])) || Number(field[1]) < field[2] || Number(field[1]) > field[3]))
     if (invalid) { setManualPointError(invalid[0] + ' harus berada dalam rentang ' + invalid[2] + '–' + invalid[3] + '.'); return }
     const point = { id: 'manual-' + Date.now() + '-' + temporaryHotspots.length, latitude, longitude, note: manualNote.trim(), recordedAt: manualRecordedAt, source: manualSource, confidence: manualConfidence, frp: optionalNumber(manualFrp), brightness: optionalNumber(manualBrightness), airTemperature: optionalNumber(manualAirTemperature), humidity: optionalNumber(manualHumidity), windSpeed: optionalNumber(manualWindSpeed), windDirection: optionalNumber(manualWindDirection), rainfall24h: optionalNumber(manualRainfall), landCover: manualLandCover, status: manualStatus }
     setTemporaryHotspots(current => [...current, point])
