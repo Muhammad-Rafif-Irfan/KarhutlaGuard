@@ -537,3 +537,28 @@ background-color:transparent}
 .landing-architecture-image img{width:100%;max-height:680px;object-fit:contain}
 @media(max-width:760px){.landing-architecture-image{width:100%;padding:5px}.landing-architecture-image img{max-height:none}}
 /* The map status strip is intentionally omitted; status remains available in About. */
+
+
+/* KarhutlaGuard visual identity: forest canopy + thermal signal */
+.brand-mark,.landing-brand-mark{display:grid;place-items:center;flex:0 0 auto;overflow:hidden}
+.brand-mark svg,.landing-brand-mark svg{display:block;width:100%;height:100%}
+.brand-mark{background:linear-gradient(145deg,#254f39,#102a1e);color:#dcebd7;border:1px solid #63866c;box-shadow:inset 0 1px 0 #ffffff22,0 4px 12px #081b1240}
+.landing-brand-mark{background:linear-gradient(145deg,#315d42,#153725);color:#e5f0df;border:1px solid #769478;box-shadow:0 5px 16px #173b2828}
+.brand-mark svg,.landing-brand-mark svg{padding:5px}
+.nav-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#ffffff0c;color:#a9c3a5;font-size:15px}
+.nav-item.active .nav-icon{background:#dcebd71c;color:#e3f0dc}
+.purpose-points article{position:relative;padding:20px 18px 18px 68px;border:1px solid #e0e9dc;border-radius:10px;background:linear-gradient(135deg,#fff,#f7faf4);box-shadow:0 8px 20px #27442c08}
+.purpose-icon{position:absolute;left:17px;top:19px;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#eaf2e6;color:#50754f;font-size:20px;font-style:normal}
+.purpose-icon-forecast{background:#edf2f4;color:#4e7d87}
+.purpose-icon-insight{background:#f5efe3;color:#a27a42}
+.benchmark-overview article{position:relative;padding-top:54px}
+.benchmark-card-icon{position:absolute;top:15px;left:17px;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#edf3e9;color:#567b52;font-size:17px}
+.about-card{position:relative;overflow:hidden}
+.about-card:after{content:"";position:absolute;right:-15px;bottom:-25px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#dfead8 0 22%,#edf3e9 23% 48%,transparent 49%);opacity:.7;pointer-events:none}
+.about-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#e4eee0,#f5f7ef);color:#4f7750;font-size:21px;box-shadow:inset 0 0 0 1px #d7e4d2}
+.page-heading{position:relative;padding-right:110px}
+.page-heading:after{content:"";position:absolute;right:12px;top:2px;width:104px;height:88px;opacity:.48;background:radial-gradient(ellipse at 50% 18%,#8ca982 0 13%,transparent 14%),radial-gradient(ellipse at 25% 52%,#9eb694 0 18%,transparent 19%),radial-gradient(ellipse at 75% 52%,#789a70 0 18%,transparent 19%),linear-gradient(90deg,transparent 48%,#78936d 49% 51%,transparent 52%);filter:drop-shadow(0 4px 5px #365b3518);pointer-events:none}
+.panel-head h2:before{content:"";display:inline-block;width:7px;height:7px;margin:0 8px 2px 0;border-radius:2px;background:#8aa77e;transform:rotate(45deg)}
+.map-legend,.forecast-legend-row{gap:10px}
+.forest-art-scene{box-shadow:inset 0 0 0 1px #ffffff25,0 12px 28px #183a2920}
+@media(max-width:640px){.page-heading{padding-right:55px}.page-heading:after{right:0;width:55px;height:58px;opacity:.3}.purpose-points article{padding-left:62px}}
