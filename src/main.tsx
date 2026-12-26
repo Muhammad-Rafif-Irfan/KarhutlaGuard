@@ -96,7 +96,7 @@ function App() {
   const runAdvancedScenario = async () => {
     setAdvancedBusy(true); setAdvancedError(''); setAdvancedResult(null)
     try {
-      const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\\/$/, '')
+      const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
       const response = await fetch(apiBase + '/api/forecast/what-if-advanced', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ latitude: Number(whatIfLatitude), longitude: Number(whatIfLongitude), start_date: whatIfStartDate, end_date: whatIfEndDate, temperature_c: advancedScenario.temperature, rainfall_mm: advancedScenario.rainfall, soil_moisture: advancedScenario.soilMoisture }),
