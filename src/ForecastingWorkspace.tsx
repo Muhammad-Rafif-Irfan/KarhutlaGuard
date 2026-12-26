@@ -92,7 +92,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       }
       if (!map.getSource('manual-crc-results')) {
         map.addSource('manual-crc-results', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-        map.addLayer({ id: 'manual-crc-results-circles', type: 'circle', source: 'manual-crc-results', paint: { 'circle-radius': 9, 'circle-color': '#2477c8', 'circle-opacity': 0.95, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+        map.addLayer({ id: 'manual-crc-results-circles', type: 'circle', source: 'manual-crc-results', paint: { 'circle-radius': 9, 'circle-color': '#6d8d72', 'circle-opacity': 0.95, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
       }
       if (!map.getSource('forecast-results')) {
         map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
@@ -102,7 +102,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           source: 'forecast-results',
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 8],
-            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#2166ac', 0.1, '#67a9cf', 0.25, '#fddc6c', 0.5, '#f28e2b', 1, '#b2182b'],
+            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#e9eee5', 0.1, '#d9c96b', 0.25, '#fddc6c', 0.5, '#f28e2b', 1, '#b2182b'],
             'circle-opacity': 0.9,
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 1,
