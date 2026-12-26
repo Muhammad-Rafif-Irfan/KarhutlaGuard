@@ -292,6 +292,6 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       </aside>
     </section>
 
-    <section className="panel note-panel"><span className="note-icon">ⓘ</span><div><b>Research preview · not operational</b><p>Model menaksir jumlah deteksi anomali termal FIRMS VIIRS. Hasil retrospektif tidak membuktikan kemampuan operasional, mengonfirmasi kebakaran, atau menghasilkan probabilitas kebakaran.</p></div></section>
+    <p className="catalog-footnote forecast-disclaimer">Perkiraan menunjukkan jumlah deteksi anomali termal FIRMS VIIRS pada grid, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko.</p>
   </>
 }
