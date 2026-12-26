@@ -788,7 +788,9 @@ def spatial_cell_detail(grid_id: str, date: str | None = None):
 
 
 class WhatIfForecastRequest(BaseModel):
-    grid_id: str = Field(min_length=1, max_length=64)
+    grid_id: str | None = Field(default=None, min_length=1, max_length=64)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     start_date: str
     end_date: str
     temperature_c: float = Field(ge=-20, le=60)
@@ -812,8 +814,37 @@ def what_if_forecast(request: WhatIfForecastRequest):
     day_count = (end - start).days + 1
     if day_count < 30 or day_count > 365:
         raise HTTPException(status_code=422, detail="Select 30–365 consecutive calendar days.")
-    if not request.grid_id.strip():
-        raise HTTPException(status_code=422, detail="grid_id must not be blank.")
+    resolved_grid_id = request.grid_id.strip() if request.grid_id else None
+    if resolved_grid_id is None:
+        if request.latitude is None or request.longitude is None:
+            raise HTTPException(status_code=422, detail="Provide either grid_id or both latitude and longitude.")
+        if not (-11.5 <= request.latitude <= 6.5 and 94 <= request.longitude <= 142):
+            raise HTTPException(status_code=422, detail="Coordinates are outside the Indonesia study area.")
+        grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
+        if not grid_path.is_file():
+            raise HTTPException(status_code=503, detail="The spatial grid artifact is not installed.")
+        try:
+            import geopandas as gpd
+            from shapely.geometry import Point
+            cells = gpd.read_file(grid_path, bbox=(request.longitude - 0.001, request.latitude - 0.001, request.longitude + 0.001, request.latitude + 0.001))
+            if cells.empty:
+                raise HTTPException(status_code=404, detail="No 5 km grid cell was found near these coordinates.")
+            if cells.crs is None:
+                raise HTTPException(status_code=503, detail="The spatial grid has no CRS.")
+            if cells.crs.to_string() != "EPSG:4326":
+                cells = cells.to_crs("EPSG:4326")
+            point = Point(request.longitude, request.latitude)
+            containing = cells[cells.geometry.intersects(point)]
+            if containing.empty:
+                raise HTTPException(status_code=404, detail="The coordinates do not fall inside a mapped 5 km land grid cell.")
+            if "centroid_lon" in containing.columns and "centroid_lat" in containing.columns:
+                containing = containing.assign(_distance=(containing["centroid_lon"] - request.longitude) ** 2 + (containing["centroid_lat"] - request.latitude) ** 2)
+                containing = containing.sort_values("_distance")
+            resolved_grid_id = str(containing.iloc[0]["grid_id"])
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Could not resolve coordinates to a 5 km grid cell: {exc}")
 
     model_dir = SPATIAL_DATA_DIR / "model_dataset"
     manifest_path = model_dir / "manifest.json"
@@ -840,7 +871,7 @@ def what_if_forecast(request: WhatIfForecastRequest):
                 raise HTTPException(status_code=503, detail=f"Daily panel file {filename} is missing.")
             table = pq.read_table(
                 month_path,
-                filters=[("grid_id", "=", request.grid_id), ("date", ">=", start.isoformat()), ("date", "<=", end.isoformat())],
+                filters=[("grid_id", "=", resolved_grid_id), ("date", ">=", start.isoformat()), ("date", "<=", end.isoformat())],
             )
             for row in table.to_pylist():
                 month_files[row["date"]] = row
@@ -911,7 +942,7 @@ def what_if_forecast(request: WhatIfForecastRequest):
     return {
         "status": "research_preview",
         "operational": False,
-        "grid_id": request.grid_id,
+        "grid_id": resolved_grid_id,
         "centroid_lat": float(month_files[expected_dates[-1]].get("centroid_lat")),
         "centroid_lon": float(month_files[expected_dates[-1]].get("centroid_lon")),
         "date_range": [start.isoformat(), end.isoformat()],
