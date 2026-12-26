@@ -140,7 +140,7 @@ export function ManualCrcUpload({ onResult }: { onResult: (result: ManualForecas
       <label>Latitude default<input type="number" min="-11" max="6" step="0.0001" value={latitude} onChange={event => setLatitude(event.target.value)}/></label>
       <label>Longitude default<input type="number" min="94" max="142" step="0.0001" value={longitude} onChange={event => setLongitude(event.target.value)}/></label>
       <button type="button" className="forecast-run-button" onClick={() => void run()} disabled={!file || busy}>{busy ? 'Training CRC per lokasi…' : 'Train & Forecast CSV'}</button>
-      <button type="button" className="text-action" onClick={loadExample} disabled={busy}>{busy ? 'Menyiapkan contoh…' : 'CSV hotspot example · coba 3 lokasi'}</button>
+      <button type="button" className="forecast-example-button" onClick={loadExample} disabled={busy}>{busy ? 'Menyiapkan contoh…' : 'CSV hotspot example · coba 3 lokasi'}</button>
       {file && <span className="forecast-result-meta">{file.name}</span>}
     </div>
     <p className="catalog-footnote">Wajib: <code>date,hotspot_count</code>. Untuk banyak lokasi, tambahkan <code>site_id,latitude,longitude</code>. Opsional: <code>frp_mean_mw,temperature_c,humidity_pct,wind_speed_ms,rainfall_mm</code>. Tiap lokasi harus memiliki 30–730 hari berurutan tanpa gap. Contoh sintetis berisi 3 lokasi × 45 hari dan langsung dijalankan; bukan data observasi nyata.</p>
