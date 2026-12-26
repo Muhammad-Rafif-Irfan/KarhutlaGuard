@@ -273,7 +273,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           <span className="source-status">{grid ? grid.horizon : 'BELUM DIMUAT'}</span>
         </div>
         <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
-        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse <i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse <span className="forecast-map-count">{grid?.feature_count ?? 0} national grids · {manualForecast?.predictions.length ?? 0} manual horizons</span></div>
+        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse · rendah ke tinggi {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} national grids · {manualForecast?.predictions.length ?? 0} manual horizons</span></div>
         <div className="catalog-footnote">Hanya grid yang lolos pemeriksaan kelengkapan data ditampilkan. Area tanpa titik adalah unknown, bukan nol aktivitas.</div>
       </div>
       <aside className="panel forecast-areas-panel">
