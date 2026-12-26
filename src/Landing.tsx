@@ -15,7 +15,7 @@ export function Landing({ onStart }: LandingProps) {
           <span className="landing-brand-mark">K</span>
           <span>karhutla<span className="landing-brand-light">guard</span></span>
         </a>
-        <span className="landing-mode"><i /> HACKATHON DEMO · NOT OPERATIONAL</span>
+        
       </header>
 
       <section className="landing-hero" id="top">
@@ -25,7 +25,7 @@ export function Landing({ onStart }: LandingProps) {
           <p>Explore a prototype for monitoring satellite hotspot detections, reviewing grid-based forecasts, and understanding what the model can—and cannot—say.</p>
           <div className="landing-actions">
             <button className="start-demo" onClick={onStart}>Start Demo <span aria-hidden="true">↗</span></button>
-            <span className="landing-note">Research prototype · Evidence-led preview</span>
+            
           </div>
           <div className="landing-principle"><span>01</span> Observed detections <b>→</b> grid forecasts <b>→</b> explainable context</div>
         </div>
