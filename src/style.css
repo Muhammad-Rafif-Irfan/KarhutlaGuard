@@ -635,3 +635,11 @@ background-color:transparent}
   border-radius:50%;background:#8b5bb5;flex:0 0 auto;
 }
 .forecast-map-legend{flex-wrap:wrap}
+
+
+/* Higher-specificity legend swatches override the generic orange map-legend rule. */
+.map-legend i.forecast-legend{
+  background:linear-gradient(90deg,#e9eee5 0%,#d9c96b 25%,#fddc6c 45%,#f28e2b 70%,#b2182b 100%);
+}
+.map-legend i.manual-crc-legend{background:#173f8a}
+.map-legend i.manual-scenario-legend{background:#8b5bb5}
