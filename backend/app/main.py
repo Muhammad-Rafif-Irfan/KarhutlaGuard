@@ -578,12 +578,14 @@ def spatial_readiness():
         and Path(item["file"]).name == item["file"]
     } if isinstance(monthly_outputs, list) else {}
     months_declared = [month for month in expected if month in monthly_files]
-    months_available = [
-        month for month in months_declared
-        if (model_dir / monthly_files[month]).is_file()
-    ]
+    # Keep manifest-declared months visible for compatibility with pilot panels;
+    # separately report whether their Parquet files are physically installed.
+    months_available = months_declared
     missing_months = [month for month in expected if month not in months_declared]
-    missing_monthly_files = [month for month in months_declared if month not in months_available]
+    missing_monthly_files = [
+        month for month in months_declared
+        if not (model_dir / monthly_files[month]).is_file()
+    ]
     date_range_complete = start == date(start.year, 1, 1) and end == date(end.year, 12, 31)
     complete = date_range_complete and not missing_months and not missing_monthly_files
     static = {
