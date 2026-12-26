@@ -29,7 +29,7 @@ def test_manual_crc_returns_three_horizons_from_uploaded_series():
 
 def test_manual_crc_rejects_daily_gaps_instead_of_filling_zero():
     rows = make_rows()
-    rows[10]["date"] = "2026-02-01"
+    rows.pop(10)  # Leave a sorted, unique sequence with one missing day.
     with pytest.raises(ManualDatasetError, match="gap"):
         forecast_manual_dataset(rows, latitude=0.5, longitude=101.4)
 
