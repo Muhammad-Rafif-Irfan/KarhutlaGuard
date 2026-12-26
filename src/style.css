@@ -317,3 +317,25 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .manual-scenario-row{background:#fcfaff}
 .manual-scenario-row .forecast-area-rank{color:#8b5bb5}
 @media(max-width:600px){.manual-scenario-summary{grid-template-columns:1fr}}
+
+
+/* What-if explorer: visible spatial and tabular scenario outputs */
+.whatif-output-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:18px}
+.whatif-output-map,.whatif-output-data{min-width:0;padding:14px;overflow:hidden}
+.whatif-output-map .panel-head h3,.whatif-output-data .panel-head h3{margin:0;color:#354b39;font:700 12px Manrope,sans-serif}
+.whatif-output-map .panel-head p,.whatif-output-data .panel-head p{margin:5px 0 0;color:#829087;font-size:9px}
+.whatif-map-canvas{height:340px;min-height:280px;position:relative;overflow:hidden;border-radius:6px;background:#e8efe9;isolation:isolate}
+.whatif-map-canvas .maplibre-mount{position:absolute;inset:0;width:100%;height:100%}
+.whatif-map-legend{display:flex;align-items:center;gap:8px;margin-top:10px;color:#718174;font-size:9px}
+.whatif-map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8b5bb5;border:1px solid #fff;box-shadow:0 0 0 1px #8b5bb5}
+.whatif-map-legend span{margin-left:auto;font-variant-numeric:tabular-nums}
+.whatif-output-data .table-wrap{max-height:340px;overflow:auto}
+.whatif-output-data table{width:100%;border-collapse:collapse;font-size:9px}
+.whatif-output-data th,.whatif-output-data td{padding:9px 8px;border-bottom:1px solid #edf1ed;text-align:left;vertical-align:top}
+.whatif-output-data th{color:#829087;font-size:8px;letter-spacing:.04em;white-space:nowrap}
+.whatif-output-data td{color:#536558}
+.whatif-output-data td b,.whatif-output-data td small{display:block}
+.whatif-output-data td small{margin-top:4px;color:#89958b;font-size:8px}
+.whatif-hypothetical-note{margin-top:12px;padding:11px 13px;border:1px dashed #d9d0e4;border-radius:6px;background:#fcfaff;color:#776786;font-size:9px;line-height:1.6}
+.whatif-hypothetical-note b{color:#68458b}
+@media(max-width:700px){.whatif-map-canvas{height:290px}.whatif-output-data .table-wrap{overflow-x:auto}.whatif-output-data table{min-width:620px}}
