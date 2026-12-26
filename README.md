@@ -88,6 +88,9 @@ These plots are research artifacts, not a claim that CRC Sparse dominates every 
 
 ### Current research status and limitations
 
+> [!WARNING]
+> **Early Prototype.** FIRMS records are satellite thermal-anomaly detections. Forecast outputs are precomputed research estimates.
+
 - The published 2026 output is a **precomputed snapshot**, to make the demo easier to run. But the output is really the actual output from CRC Sparse forecast.
 - Forecast horizons are T+1, T+3, and T+7.
 - The current 2026 experiment uses a bounded, nationally distributed candidate sample and only cells with sufficient contiguous, complete source data.
@@ -95,9 +98,6 @@ These plots are research artifacts, not a claim that CRC Sparse dominates every 
 - FIRMS targets are thermal-anomaly counts.
 - A 5 km target grid is a spatial aggregation/indexing framework; it does not increase the native resolution of ERA5-Land or other input products.
 - Missing cells and dates mean unknown coverage, not zero activity.
-
-> [!WARNING]
-> **Early Prototype.** FIRMS records are satellite thermal-anomaly detections. Forecast outputs are precomputed research estimates.
 
 Implementation details, parameters, and experiment instructions are maintained in [ML/CRC/README.md](ML/CRC/README.md).
 
