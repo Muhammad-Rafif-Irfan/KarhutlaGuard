@@ -61,19 +61,19 @@ export function Landing({ onStart }: LandingProps) {
       <section className="landing-benchmark" aria-labelledby="benchmark-title">
         <div className="benchmark-heading">
           <div><span className="landing-eyebrow">RESEARCH SNAPSHOT · MODEL COMPARISON</span><h2 id="benchmark-title">What the benchmarks tell us</h2>
-            <p>We compare compact reservoir computing with recurrent neural-network baselines to understand the trade-off between model efficiency and forecast accuracy—not to claim one model wins in every situation.</p>
+            <p>KarhutlaGuard places CRC Sparse at the center of its forecasting workflow: a compact reservoir-computing approach evaluated against LSTM and RNN Elman to make the efficiency–accuracy trade-off visible. The goal is a lean, interpretable research path—not a claim that one architecture wins every horizon.</p>
           </div>
           <span className="benchmark-status">EXPERIMENTAL RESULTS</span>
         </div>
         <div className="benchmark-story">
           <span className="benchmark-kicker">WHAT THIS MEANS IN PRACTICE</span>
-          <h3>A lighter model can still deliver useful signal—when the forecast horizon fits.</h3>
-          <p>Across the benchmark configurations shown below, CRC Sparse consistently keeps parameter counts low and records lower RMSE in the tested T+1 and T+3 comparisons. At T+7, LSTM has the lower RMSE. That difference matters: model choice should follow the decision window and the evidence, not a single headline score.</p>
+          <h3>CRC Sparse is the lightweight engine behind KarhutlaGuard’s forecast preview.</h3>
+          <p>Why CRC Sparse? Its sparse reservoir keeps the model footprint substantially smaller than the recurrent neural-network baselines across the tested unit sizes. In the displayed experiments, it also records the lowest RMSE at T+1 and T+3. At T+7, LSTM has the lower RMSE. KarhutlaGuard therefore uses CRC Sparse as its lightweight forecasting approach while keeping the comparison visible: compact model size is a practical advantage, and forecast quality still depends on the horizon.</p>
         </div>
         <div className="benchmark-overview">
-          <article><span className="benchmark-kicker">MODEL SIZE</span><strong>CRC Sparse is the lightest</strong><p>Fewer parameters can mean a smaller model footprint and a more efficient option to evaluate, especially when resources are limited.</p></article>
-          <article><span className="benchmark-kicker">T+1 &amp; T+3</span><strong>Lower error in shorter horizons</strong><p>In these experiments, CRC Sparse has the lowest RMSE at both short horizons—useful evidence for near-term monitoring workflows.</p></article>
-          <article><span className="benchmark-kicker">T+7</span><strong>Performance depends on horizon</strong><p>LSTM performs better in the displayed T+7 comparison. Longer forecast windows can change which architecture is the better fit.</p></article>
+          <article><span className="benchmark-kicker">MODEL SIZE</span><strong>CRC Sparse is the lightest</strong><p>CRC Sparse is the primary forecasting approach in this prototype. Its much smaller parameter footprint makes it a compelling option to explore when compute and deployment resources matter.</p></article>
+          <article><span className="benchmark-kicker">T+1 &amp; T+3</span><strong>Lower error in shorter horizons</strong><p>CRC Sparse records the lowest RMSE in the displayed T+1 and T+3 comparisons, supporting its role as the prototype’s near-term forecasting engine.</p></article>
+          <article><span className="benchmark-kicker">T+7</span><strong>Performance depends on horizon</strong><p>The T+7 result favors LSTM. This is why KarhutlaGuard shows the trade-off openly instead of presenting CRC Sparse as universally superior.</p></article>
         </div>
         <div className="benchmark-chart-grid">
           {benchmarkCharts.map((chart, index) => (
@@ -83,7 +83,7 @@ export function Landing({ onStart }: LandingProps) {
             </figure>
           ))}
         </div>
-        <div className="benchmark-method-note"><b>Read the evidence, not just the headline.</b> These plots summarize the supplied benchmark experiments across tested datasets and configurations. RMSE measures forecast error; parameter counts describe model size. They do not establish performance on live national data, and the results should not be interpreted as proof of operational fire prediction.</div>
+        <div className="benchmark-method-note"><b>Built around a lean forecasting approach. Validated with transparent comparisons.</b> CRC Sparse is the selected forecasting engine for this prototype because its sparse reservoir keeps parameter counts low while showing competitive short-horizon results in the displayed experiments. RMSE measures forecast error; parameter counts describe model size. The T+7 comparison favors LSTM, and these experiments do not establish performance on live national data or prove operational fire prediction.</div>
       </section>
       <footer className="landing-footer"><span>KARHUTLAGUARD <i>·</i> HACKATHON MVP</span><span>Prototype only · No operational forecasts</span></footer>
     </main>
