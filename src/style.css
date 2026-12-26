@@ -531,3 +531,9 @@ background-color:transparent}
 .architecture-image-frame img{display:block;width:100%;height:auto;object-fit:contain}
 .landing-architecture-image{margin-top:22px}
 @media(max-width:760px){.architecture-image-frame{padding:5px;border-radius:7px}}
+
+/* Keep the landing architecture as a supporting overview, not a full-width takeover. */
+.landing-architecture-image{width:min(100%,1080px);margin:22px auto 0;padding:9px}
+.landing-architecture-image img{width:100%;max-height:680px;object-fit:contain}
+@media(max-width:760px){.landing-architecture-image{width:100%;padding:5px}.landing-architecture-image img{max-height:none}}
+/* The map status strip is intentionally omitted; status remains available in About. */
