@@ -12,7 +12,7 @@ export function Landing({ onStart }: LandingProps) {
     <main className="landing-page">
       <header className="landing-header">
         <a className="landing-brand" href="#top" aria-label="KarhutlaGuard home">
-          <span className="landing-brand-mark">K</span>
+          <span className="landing-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5 9 24h9L7 36h13v7h8v-7h13L30 24h9L24 5Z" fill="currentColor"/><path d="M24 13v17" stroke="#dcebd7" strokeWidth="2" strokeLinecap="round"/><circle cx="35" cy="11" r="4" fill="#d58b54" stroke="#f5ead8" strokeWidth="1.5"/></svg></span>
           <span>karhutla<span className="landing-brand-light">guard</span></span>
         </a>
         
@@ -43,9 +43,9 @@ export function Landing({ onStart }: LandingProps) {
           <p>KarhutlaGuard brings forest-fire information into one accessible workspace—helping users explore where thermal anomalies are detected, inspect spatial patterns, and review short-range model estimates with their data limitations in view.</p>
         </div>
         <div className="purpose-points">
-          <article><span>01 · OBSERVE</span><b>See the signals</b><p>Explore acquired VIIRS hotspot detections and their source context.</p></article>
-          <article><span>02 · ANTICIPATE</span><b>Explore the outlook</b><p>Review CRC Sparse estimates across T+1, T+3, and T+7 horizons.</p></article>
-          <article><span>03 · UNDERSTAND</span><b>Keep evidence visible</b><p>See coverage gaps, model comparisons, and what the prototype cannot conclude.</p></article>
+          <article><span className="purpose-icon purpose-icon-observe" aria-hidden="true">◉</span><span>01 · OBSERVE</span><b>See the signals</b><p>Explore acquired VIIRS hotspot detections and their source context.</p></article>
+          <article><span className="purpose-icon purpose-icon-forecast" aria-hidden="true">⌁</span><span>02 · ANTICIPATE</span><b>Explore the outlook</b><p>Review CRC Sparse estimates across T+1, T+3, and T+7 horizons.</p></article>
+          <article><span className="purpose-icon purpose-icon-insight" aria-hidden="true">✳</span><span>03 · UNDERSTAND</span><b>Keep evidence visible</b><p>See coverage gaps, model comparisons, and what the prototype cannot conclude.</p></article>
         </div>
       </section>
 
@@ -62,9 +62,9 @@ export function Landing({ onStart }: LandingProps) {
           <p>Why CRC Sparse? Its sparse reservoir keeps the model footprint substantially smaller than the recurrent neural-network baselines across the tested unit sizes. In the displayed experiments, it also records the lowest RMSE at T+1 and T+3. At T+7, LSTM has the lower RMSE. KarhutlaGuard therefore uses CRC Sparse as its lightweight forecasting approach while keeping the comparison visible: compact model size is a practical advantage, and forecast quality still depends on the horizon.</p>
         </div>
         <div className="benchmark-overview">
-          <article><span className="benchmark-kicker">MODEL SIZE</span><strong>CRC Sparse is the lightest</strong><p>CRC Sparse is the primary forecasting approach in this prototype. Its much smaller parameter footprint makes it a compelling option to explore when compute and deployment resources matter.</p></article>
-          <article><span className="benchmark-kicker">T+1 &amp; T+3</span><strong>Lower error in shorter horizons</strong><p>CRC Sparse records the lowest RMSE in the displayed T+1 and T+3 comparisons, supporting its role as the prototype’s near-term forecasting engine.</p></article>
-          <article><span className="benchmark-kicker">T+7</span><strong>Performance depends on horizon</strong><p>The T+7 result favors LSTM. This is why KarhutlaGuard shows the trade-off openly instead of presenting CRC Sparse as universally superior.</p></article>
+          <article><span className="benchmark-card-icon" aria-hidden="true">▥</span><span className="benchmark-kicker">MODEL SIZE</span><strong>CRC Sparse is the lightest</strong><p>CRC Sparse is the primary forecasting approach in this prototype. Its much smaller parameter footprint makes it a compelling option to explore when compute and deployment resources matter.</p></article>
+          <article><span className="benchmark-card-icon" aria-hidden="true">↗</span><span className="benchmark-kicker">T+1 &amp; T+3</span><strong>Lower error in shorter horizons</strong><p>CRC Sparse records the lowest RMSE in the displayed T+1 and T+3 comparisons, supporting its role as the prototype’s near-term forecasting engine.</p></article>
+          <article><span className="benchmark-card-icon" aria-hidden="true">◷</span><span className="benchmark-kicker">T+7</span><strong>Performance depends on horizon</strong><p>The T+7 result favors LSTM. This is why KarhutlaGuard shows the trade-off openly instead of presenting CRC Sparse as universally superior.</p></article>
         </div>
         <div className="benchmark-chart-grid">
           {benchmarkCharts.map((chart, index) => (
