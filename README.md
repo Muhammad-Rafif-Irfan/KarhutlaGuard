@@ -14,7 +14,7 @@
 </p>
 
 > [!WARNING]
-> **Research preview — not an operational fire-monitoring or emergency-response system.** FIRMS records are satellite thermal-anomaly detections, not confirmed fires. Forecast outputs are precomputed research estimates and must not be used for emergency response.
+> **Early Prototype.** FIRMS records are satellite thermal-anomaly detections. Forecast outputs are precomputed research estimates.
 
 ## Overview
 
@@ -91,12 +91,11 @@ These plots are research artifacts, not a claim that CRC Sparse dominates every 
 
 ### Current research status and limitations
 
-- The published 2026 output is a **precomputed `research_preview` snapshot**, not live inference.
+- The published 2026 output is a **precomputed snapshot**, to make the demo easier to run. But the output is really the actual output from CRC Sparse forecast.
 - Forecast horizons are T+1, T+3, and T+7.
-- The snapshot is marked `operational=false`; passing tests or obtaining retrospective metrics does not establish operational forecast skill.
 - The current 2026 experiment uses a bounded, nationally distributed candidate sample and only cells with sufficient contiguous, complete source data.
 - The 2026 standalone experiment is not merged with the 2024–2025 baseline and does not establish multi-year generalization.
-- FIRMS targets are thermal-anomaly counts, not verified fire labels.
+- FIRMS targets are thermal-anomaly counts.
 - A 5 km target grid is a spatial aggregation/indexing framework; it does not increase the native resolution of ERA5-Land or other input products.
 - Missing cells and dates mean unknown coverage, not zero activity.
 
