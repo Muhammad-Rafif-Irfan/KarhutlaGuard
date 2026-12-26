@@ -323,8 +323,7 @@ function App() {
       map.on('click', 'temporary-hotspot-circles', event => {
         const feature = event.features?.[0]
         if (!feature?.properties?.id) return
-        const point = temporaryHotspots.find(item => item.id === String(feature.properties?.id))
-        if (point) new maplibregl.Popup({ closeButton: true }).setLngLat([point.longitude, point.latitude]).setText('Temporary demo point · ' + (point.note || 'User input')).addTo(map)
+        new maplibregl.Popup({ closeButton: true }).setLngLat(event.lngLat).setText('Temporary demo point · ' + String(feature.properties.note || 'User input')).addTo(map)
       })
       map.on('mouseenter', 'temporary-hotspot-circles', () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', 'temporary-hotspot-circles', () => { map.getCanvas().style.cursor = '' })
