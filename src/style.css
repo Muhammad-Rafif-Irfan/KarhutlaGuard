@@ -339,3 +339,14 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .whatif-hypothetical-note{margin-top:12px;padding:11px 13px;border:1px dashed #d9d0e4;border-radius:6px;background:#fcfaff;color:#776786;font-size:9px;line-height:1.6}
 .whatif-hypothetical-note b{color:#68458b}
 @media(max-width:700px){.whatif-map-canvas{height:290px}.whatif-output-data .table-wrap{overflow-x:auto}.whatif-output-data table{min-width:620px}}
+
+
+.whatif-baseline-compare{margin:16px 0;padding:14px;border:1px solid #e6ebe5;background:#fbfcfa}
+.whatif-baseline-compare .panel-head h3{margin:0;color:#354b39;font-size:12px}
+.whatif-baseline-compare .panel-head p{margin:5px 0 0;color:#829087;font-size:9px}
+.whatif-compare-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}
+.whatif-compare-columns>div{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #e7ece6;border-radius:6px;background:#fff}
+.whatif-compare-columns b{font-size:10px;color:#516252}
+.whatif-compare-columns strong{font-size:20px;line-height:1.2;color:#304d3a;font-variant-numeric:tabular-nums}
+.whatif-compare-columns small{font-size:9px;color:#829087}
+@media(max-width:600px){.whatif-compare-columns{grid-template-columns:1fr}}
