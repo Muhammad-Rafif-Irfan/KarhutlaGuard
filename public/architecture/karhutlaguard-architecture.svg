@@ -32,7 +32,7 @@
 <text x="440" y="353" text-anchor="middle" class="small">Forecast Insights · About</text>
 <text x="440" y="373" text-anchor="middle" class="small">ForecastingWorkspace.tsx</text>
 <text x="440" y="393" text-anchor="middle" class="small">ManualCrcUpload.tsx · WhatIfMap.tsx</text>
-<text x="440" y="413" text-anchor="middle" class="small">ActivityChart.tsx · mapState.ts</text>
+<text x="440" y="413" text-anchor="middle" class="small">style.css · frontend tests</text>
 <rect x="760" y="130" width="390" height="320" rx="42" fill="url(#blue)" stroke="#6688a8" class="box"/>
 <text x="955" y="175" text-anchor="middle" class="head">BACKEND — FastAPI</text>
 <text x="955" y="207" text-anchor="middle" class="txt">Python 3.11 · Pydantic 2 · Uvicorn</text>
