@@ -308,3 +308,12 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .scenario-profile p{margin:5px 0;color:#657365;font-size:10px;line-height:1.7}
 @media(max-width:760px){.manual-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scenario-parameter-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.manual-form-grid{grid-template-columns:1fr}.manual-hotspot-form-rich>.forecast-run-button{width:100%;min-width:0}}
+
+.manual-scenario-panel{border-left:3px solid #8b5bb5;background:#fcfaff}
+.manual-scenario-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.manual-scenario-summary strong{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #ebe3f1;border-radius:6px;color:#68458b;font-size:17px}
+.manual-scenario-summary small{color:#82768c;font-size:9px;font-weight:500}
+.manual-scenario-legend{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8b5bb5;margin-left:10px}
+.manual-scenario-row{background:#fcfaff}
+.manual-scenario-row .forecast-area-rank{color:#8b5bb5}
+@media(max-width:600px){.manual-scenario-summary{grid-template-columns:1fr}}
