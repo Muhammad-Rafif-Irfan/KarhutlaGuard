@@ -169,16 +169,28 @@ def main() -> None:
         shutil.copyfile(forecast_tmp, forecast_staged)
         os.replace(grid_staged, grid_target)
         os.replace(forecast_staged, forecast_target)
+        # /tmp and the Render persistent disk can be different filesystems.
+        # Stage the extracted panel on the target filesystem before atomic directory swap.
         panel_target = args.output_dir / "model_dataset"
-        panel_backup = temp_dir / "model_dataset.previous"
-        if panel_target.exists():
-            panel_target.rename(panel_backup)
+        panel_stage_dir = Path(tempfile.mkdtemp(prefix=".model_dataset.install-", dir=args.output_dir))
+        panel_same_fs = panel_stage_dir / "model_dataset"
+        panel_backup = args.output_dir / ".model_dataset.previous"
         try:
-            panel_staged.rename(panel_target)
-        except Exception:
+            shutil.copytree(panel_staged, panel_same_fs)
             if panel_backup.exists():
-                panel_backup.rename(panel_target)
-            raise
+                shutil.rmtree(panel_backup)
+            if panel_target.exists():
+                os.replace(panel_target, panel_backup)
+            try:
+                os.replace(panel_same_fs, panel_target)
+            except Exception:
+                if panel_backup.exists() and not panel_target.exists():
+                    os.replace(panel_backup, panel_target)
+                raise
+            if panel_backup.exists():
+                shutil.rmtree(panel_backup)
+        finally:
+            shutil.rmtree(panel_stage_dir, ignore_errors=True)
 
     print(json.dumps({
         "status": "installed_research_preview",
