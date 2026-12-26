@@ -94,6 +94,6 @@
 <path class="line" d="M690 650H730V845H770"/><text x="690" y="735" class="tiny">eligible grid-day series</text>
 <path class="line" d="M1150 845H1225V650H1280"/><text x="1170" y="832" class="tiny">snapshot + evaluation</text>
 <path class="line" d="M1420 555V390"/><text x="1435" y="470" class="tiny">install / publish</text>
-<path class="dash" d="M955 755V735H955V705"/><text x="970" y="742" class="tiny">manual CSV &amp; what-if inference</text>
-<path class="dash" d="M1280 610H1215V600H1150"/><text x="1165" y="590" class="tiny">artifact download at startup</text>
+<path class="dash" d="M955 755V735H955V705"/><text x="1170" y="739" class="tiny" text-anchor="middle">manual CSV &amp; what-if inference</text>
+<path class="dash" d="M1280 610H1215V600H1150"/><text x="1215" y="580" class="tiny" text-anchor="middle">artifact download at startup</text>
 </svg>
