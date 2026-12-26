@@ -562,3 +562,7 @@ background-color:transparent}
 .map-legend,.forecast-legend-row{gap:10px}
 .forest-art-scene{box-shadow:inset 0 0 0 1px #ffffff25,0 12px 28px #183a2920}
 @media(max-width:640px){.page-heading{padding-right:55px}.page-heading:after{right:0;width:55px;height:58px;opacity:.3}.purpose-points article{padding-left:62px}}
+
+/* Use crisp vector symbols instead of font glyphs in the landing feature cards. */
+.purpose-icon svg{display:block;width:22px;height:22px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px}
+.purpose-icon{display:flex;align-items:center;justify-content:center;line-height:1}
