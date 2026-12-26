@@ -784,3 +784,38 @@ def spatial_cell_detail(grid_id: str, date: str | None = None):
             "worldcover": "ESA WorldCover 2021 class fractions use approximate sampled pixels; they are static, not daily observations.",
         },
     }
+
+
+class ManualTemporalRow(BaseModel):
+    date: str
+    hotspot_count: float
+    frp_mean_mw: float | None = None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    wind_speed_ms: float | None = None
+    rainfall_mm: float | None = None
+
+
+class ManualForecastRequest(BaseModel):
+    latitude: float = Field(ge=-11, le=6)
+    longitude: float = Field(ge=94, le=142)
+    rows: list[ManualTemporalRow] = Field(min_length=30, max_length=730)
+
+
+@app.post("/api/forecast/manual")
+def manual_temporal_forecast(request: ManualForecastRequest):
+    """Fit CRC Sparse only to one user-supplied daily series; keep all state in memory."""
+    from fastapi import HTTPException
+    from .manual_crc import forecast_manual_dataset, ManualDatasetError
+
+    try:
+        payload = forecast_manual_dataset(
+            [row.model_dump() for row in request.rows],
+            latitude=request.latitude,
+            longitude=request.longitude,
+        )
+    except ManualDatasetError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except (ValueError, ArithmeticError, np.linalg.LinAlgError) as exc:
+        raise HTTPException(status_code=422, detail=f"CRC Sparse could not fit this dataset: {exc}")
+    return payload
