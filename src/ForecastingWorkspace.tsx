@@ -116,14 +116,14 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
         const count = Number(properties.hotspot_count_prediction)
         new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
           .setLngLat(event.lngLat)
-          .setText(`${Number.isFinite(count) ? count.toFixed(2) : '—'} estimated detections · ${event.lngLat.lat.toFixed(4)}, ${event.lngLat.lng.toFixed(4)} · Grid ${String(properties.grid_id || '—')} · ${String(properties.target_date || '')}`)
+          .setText(`${Number.isFinite(count) ? count.toFixed(2) : '—'} estimated detections · ${event.lngLat.lat.toFixed(4)}, ${event.lngLat.lng.toFixed(4)}  · ${String(properties.target_date || '')}`)
           .addTo(map)
       })
       map.on('click', 'manual-crc-results-circles', event => {
         const feature = event.features?.[0]
         if (!feature?.properties) return
         const p = feature.properties
-        const label = 'Manual CRC Sparse · ' + String(p.horizon) + ' · ' + Number(p.hotspot_count_prediction).toFixed(3) + ' estimated detections · ' + String(p.target_date)
+        const label = 'Your uploaded data · ' + String(p.horizon) + ' · ' + Number(p.hotspot_count_prediction).toFixed(3) + ' estimated detections · ' + String(p.target_date)
         new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat(event.lngLat).setText(label).addTo(map)
       })
       map.on('mouseenter', 'manual-crc-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
@@ -221,9 +221,9 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       <div className="forecast-symbol">⌁</div>
       <div>
         <h2>{loading ? 'Preparing the forecast…' : error ? 'Forecast temporarily unavailable' : readiness?.forecast_available ? 'Forecast is ready' : 'Forecast is not available yet'}</h2>
-        <p>{readiness?.message || 'Forecast information is not available right now.'}</p>
+        <p>{readiness?.latest_snapshot?.origin_date ? `Latest update: ${readiness.latest_snapshot.origin_date}` : 'Select a forecast period to explore the outlook.'}</p>
       </div>
-      <span className="unavailable-pill">{loading ? 'CHECKING' : readiness?.status?.toUpperCase() || 'PENDING'}</span>
+      
     </section>
     {error && <section className="panel catalog-error forecast-error"><span>{error}</span><button onClick={onRetry}>Retry</button></section>}
 
@@ -273,12 +273,12 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           <span className="source-status">{grid ? grid.horizon : 'SELECT A PERIOD'}</span>
         </div>
         <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
-        <div className="map-legend"><i className="forecast-legend" /> National outlook · lower to higher activity {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#6d8d72',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} areas · {manualForecast?.predictions.length ?? 0} user forecasts</span></div>
+        <div className="map-legend"><i className="forecast-legend" /> National outlook · lower to higher activity {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#6d8d72',marginLeft:12}} /> Your uploaded data</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} areas · {manualForecast?.predictions.length ?? 0} user forecasts</span></div>
         
       </div>
       <aside className="panel forecast-areas-panel">
         <div className="panel-head"><div><h2>Areas to watch</h2><p>Locations with the highest estimated activity.</p></div></div>
-        {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Choose a forecast period and update the map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · persistence assumption · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
+        {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Choose a forecast period and update the map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · user-added location · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
         {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => {
           const [longitude, latitude] = feature.geometry.coordinates
           const value = feature.properties.hotspot_count_prediction ?? 0
