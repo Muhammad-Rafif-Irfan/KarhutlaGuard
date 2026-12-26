@@ -352,7 +352,23 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .whatif-compare-columns small{font-size:9px;color:#829087}
 @media(max-width:600px){.whatif-compare-columns{grid-template-columns:1fr}}
 
-.whatif-map-legend .whatif-crc-legend{display:inline-block;width:11px;height:11px;margin-left:12px;border:2px solid #fff;border-radius:50%;background:#2477c8;box-shadow:0 0 0 1px #2477c8}
+.whatif-map-legend .whatif-crc-legend{display:inline-block;width:11px;height:11px;margin-left:12px;border:2px solid #fff;border-radius:50%;background:#6d8d72;box-shadow:0 0 0 1px #6d8d72}
 .whatif-run-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0}
 .whatif-limitations{margin:12px 0 0;padding-left:18px;color:#788579;font-size:9px;line-height:1.7}
 .scenario-slider input[type=text],.scenario-slider input[type=date]{width:100%;min-width:0;padding:8px;border:1px solid #dfe6df;border-radius:5px;background:#fff;color:#425347;font:inherit}
+
+/* User-facing dashboard refinements */
+.forecast-example-button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 16px;border:1px solid #315b42;border-radius:6px;background:#315b42;color:#fff;font:700 11px 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 2px 5px rgba(31,65,43,.12);transition:background .15s,transform .15s}
+.forecast-example-button:hover{background:#244a34;transform:translateY(-1px)}
+.forecast-example-button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.insight-narrative-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.insight-story{padding:20px 22px;min-width:0}
+.insight-story h2{margin:8px 0 10px;color:#304538;font:700 15px Manrope,sans-serif}
+.insight-story p{margin:8px 0;color:#627267;font-size:11px;line-height:1.75}
+.province-summary{padding:22px 26px;margin-top:16px}
+.province-summary .province-bars{padding:8px 2px 12px}
+.province-summary .province-bar-row{padding:7px 4px;gap:14px}
+.whatif-panel{padding:22px}
+.whatif-baseline-compare{padding:20px}
+.whatif-run-actions .catalog-footnote{max-width:560px}
+@media(max-width:760px){.insight-narrative-grid{grid-template-columns:1fr}.province-summary{padding:16px}.whatif-panel{padding:15px}}
