@@ -20,9 +20,10 @@ export type WhatIfPoint = {
   status: string
 }
 
-type Props = { points: WhatIfPoint[] }
+type ScenarioGrid = { grid_id: string; latitude: number; longitude: number; comparison: { horizon: string; baseline_prediction: number; scenario_prediction: number }[] }
+type Props = { points: WhatIfPoint[]; scenarioGrid?: ScenarioGrid | null }
 
-export function WhatIfMap({ points }: Props) {
+export function WhatIfMap({ points, scenarioGrid = null }: Props) {
   const node = React.useRef<HTMLDivElement>(null)
   const map = React.useRef<maplibregl.Map | null>(null)
   const [ready, setReady] = React.useState(false)
@@ -51,6 +52,30 @@ export function WhatIfMap({ points }: Props) {
     })
     instance.on('load', () => {
       instance.addSource('whatif-points', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      instance.addSource('whatif-crc-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      instance.addLayer({
+        id: 'whatif-crc-grid-circle',
+        type: 'circle',
+        source: 'whatif-crc-grid',
+        paint: {
+          'circle-radius': 12,
+          'circle-color': '#2477c8',
+          'circle-opacity': 0.96,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 3,
+        },
+      })
+      instance.on('click', 'whatif-crc-grid-circle', event => {
+        const feature = event.features?.[0]
+        if (!feature?.properties) return
+        const p = feature.properties
+        new maplibregl.Popup({ closeButton: true, maxWidth: '300px' })
+          .setLngLat(event.lngLat)
+          .setText(String(p.grid_id) + ' · CRC baseline ' + String(p.baseline) + ' · CRC scenario ' + String(p.scenario))
+          .addTo(instance)
+      })
+      instance.on('mouseenter', 'whatif-crc-grid-circle', () => { instance.getCanvas().style.cursor = 'pointer' })
+      instance.on('mouseleave', 'whatif-crc-grid-circle', () => { instance.getCanvas().style.cursor = '' })
       instance.addLayer({
         id: 'whatif-points-circles',
         type: 'circle',
@@ -111,8 +136,22 @@ export function WhatIfMap({ points }: Props) {
     }
   }, [points, ready])
 
+  React.useEffect(() => {
+    if (!ready || !map.current) return
+    const source = map.current.getSource('whatif-crc-grid') as maplibregl.GeoJSONSource | undefined
+    const comparison = scenarioGrid?.comparison || []
+    const t1 = comparison.find(item => item.horizon === 'T+1')
+    const features = scenarioGrid ? [{
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [scenarioGrid.longitude, scenarioGrid.latitude] as [number, number] },
+      properties: { grid_id: scenarioGrid.grid_id, baseline: t1?.baseline_prediction.toFixed(3) ?? '—', scenario: t1?.scenario_prediction.toFixed(3) ?? '—' },
+    }] : []
+    source?.setData({ type: 'FeatureCollection', features })
+    if (scenarioGrid && map.current) map.current.flyTo({ center: [scenarioGrid.longitude, scenarioGrid.latitude], zoom: 6, duration: 550 })
+  }, [scenarioGrid, ready])
+
   return <div className="whatif-map-shell">
     <div className="whatif-map-canvas"><div ref={node} className="maplibre-mount" /></div>
-    <div className="whatif-map-legend"><i /> Manual observation points <span>{points.length} mapped</span></div>
+    <div className="whatif-map-legend"><i /> Manual observation points <span>{points.length} mapped</span><i className="whatif-crc-legend" /> CRC scenario grid <span>{scenarioGrid ? scenarioGrid.grid_id : "not run"}</span></div>
   </div>
 }
