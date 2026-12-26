@@ -68,7 +68,7 @@ export function Landing({ onStart }: LandingProps) {
         </div>
         <div className="benchmark-chart-grid">
           {benchmarkCharts.map((chart, index) => (
-            <figure className={index === 0 ? 'benchmark-chart benchmark-chart-wide' : 'benchmark-chart'} key={chart.src}>
+            <figure className="benchmark-chart" key={chart.src}>
               <figcaption><div><b>{chart.title}</b><span>{chart.caption}</span></div><span className="chart-index">0{index + 1}</span></figcaption>
               <img src={chart.src} alt={chart.title + ' benchmark chart'} loading={index === 0 ? 'eager' : 'lazy'} />
             </figure>
