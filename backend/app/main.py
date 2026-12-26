@@ -816,6 +816,6 @@ def manual_temporal_forecast(request: ManualForecastRequest):
         )
     except ManualDatasetError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    except (ValueError, ArithmeticError, np.linalg.LinAlgError) as exc:
+    except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=f"CRC Sparse could not fit this dataset: {exc}")
     return payload
