@@ -566,3 +566,47 @@ background-color:transparent}
 /* Use crisp vector symbols instead of font glyphs in the landing feature cards. */
 .purpose-icon svg{display:block;width:22px;height:22px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px}
 .purpose-icon{display:flex;align-items:center;justify-content:center;line-height:1}
+
+
+/* What-if panel: prevent the scenario flex wrapper from shrinking its map and results table. */
+.scenario.whatif-panel{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+  justify-content:stretch;
+  width:100%;
+  min-width:0;
+}
+.scenario.whatif-panel>.whatif-output-grid,
+.scenario.whatif-panel>.scenario-copy,
+.scenario.whatif-panel>.whatif-controls,
+.scenario.whatif-panel>.whatif-baseline-compare{
+  grid-column:1 / -1;
+  width:100%;
+  min-width:0;
+}
+.whatif-output-grid,
+.whatif-output-map,
+.whatif-output-data,
+.whatif-baseline-compare,
+.whatif-baseline-compare>.table-wrap{
+  width:100%;
+  max-width:none;
+  min-width:0;
+}
+.whatif-output-map .whatif-map-canvas{
+  width:100%;
+  height:min(64vh,680px);
+  min-height:460px;
+}
+.whatif-baseline-compare .table-wrap{
+  overflow-x:auto;
+}
+.whatif-baseline-compare table{
+  width:100%;
+  min-width:640px;
+  table-layout:auto;
+}
+@media(max-width:720px){
+  .whatif-output-map .whatif-map-canvas{height:52vh;min-height:340px}
+}
