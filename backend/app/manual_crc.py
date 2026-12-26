@@ -19,6 +19,7 @@ OPTIONAL_FEATURES = (
     "humidity_pct",
     "wind_speed_ms",
     "rainfall_mm",
+    "soil_moisture",
 )
 
 
