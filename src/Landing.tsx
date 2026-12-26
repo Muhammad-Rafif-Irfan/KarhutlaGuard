@@ -29,19 +29,10 @@ export function Landing({ onStart }: LandingProps) {
           </div>
           <div className="landing-principle"><span>01</span> Observed detections <b>→</b> grid forecasts <b>→</b> explainable context</div>
         </div>
-        <div className="landing-visual" aria-label="Illustrative synthetic dashboard preview">
-          <div className="visual-top"><span><i /> SYNTHETIC PREVIEW</span><span>INDONESIA · SCHEMATIC</span></div>
-          <div className="visual-map">
-            <div className="visual-grid-lines" />
-            <div className="visual-island visual-sumatra" /><div className="visual-island visual-java" />
-            <div className="visual-island visual-borneo" /><div className="visual-island visual-sulawesi" />
-            <div className="visual-island visual-papua" />
-            <i className="visual-point p1"/><i className="visual-point p2"/><i className="visual-point p3"/>
-            <span className="visual-label label-sumatra">SUMATRA</span><span className="visual-label label-borneo">KALIMANTAN</span>
-            <span className="visual-label label-papua">PAPUA</span>
-            <div className="visual-warning">Illustrative geometry · not a geographic data layer</div>
-          </div>
-          <div className="visual-bottom"><div><span>LIVE FIRMS</span><b>Not connected</b></div><div><span>FORECAST</span><b>Unavailable</b></div><div><span>HORIZONS</span><b>Pending validation</b></div></div>
+        <div className="landing-visual landing-forest-visual" aria-label="Aerial forest canopy and satellite sensing illustration">
+          <div className="forest-art-top"><span><i/> FOREST INTELLIGENCE</span><span>INDONESIA · REMOTE SENSING</span></div>
+          <div className="forest-art-scene"><div className="forest-canopy canopy-back"/><div className="forest-canopy canopy-mid"/><div className="forest-canopy canopy-front"/><div className="forest-river"/><div className="forest-grid-overlay"/><div className="satellite-orbit"/><div className="satellite-mark">✦</div><i className="forest-signal signal-one"/><i className="forest-signal signal-two"/><i className="forest-signal signal-three"/><span className="forest-coordinate">0.5071° N · 101.4478° E</span><span className="forest-scene-caption">Satellite signals · spatial context · forecast horizons</span></div>
+          <div className="forest-art-bottom"><span>OBSERVE</span><b>VIIRS hotspot signals</b><span>ANALYSE</span><b>CRC Sparse outlook</b></div>
         </div>
       </section>
 
@@ -84,6 +75,11 @@ export function Landing({ onStart }: LandingProps) {
           ))}
         </div>
         <div className="benchmark-method-note"><b>Built around a lean forecasting approach. Validated with transparent comparisons.</b> CRC Sparse is the selected forecasting engine for this prototype because its sparse reservoir keeps parameter counts low while showing competitive short-horizon results in the displayed experiments. RMSE measures forecast error; parameter counts describe model size. The T+7 comparison favors LSTM, and these experiments do not establish performance on live national data or prove operational fire prediction.</div>
+      </section>
+      <section className="landing-architecture" aria-labelledby="architecture-title">
+        <div className="benchmark-heading"><div><span className="landing-eyebrow">PRODUCT BLUEPRINT · TECHNOLOGY STACK</span><h2 id="architecture-title">A clear path from data to insight.</h2><p>The interface connects acquired satellite and environmental data to a Python API, then presents spatial observations and CRC Sparse forecast outputs in an interactive map workspace.</p></div><span className="benchmark-status">SYSTEM OVERVIEW</span></div>
+        <div className="landing-architecture-flow"><div className="landing-arch-node"><span>01 · INPUTS</span><b>Data sources</b><p>VIIRS FIRMS · daily spatial panel · administrative boundaries</p></div><i>↓</i><div className="landing-arch-node"><span>02 · API</span><b>FastAPI · Python</b><p>Data access · spatial filtering · forecast endpoints</p></div><i>↓</i><div className="landing-arch-columns"><div className="landing-arch-node"><span>03A · MODEL</span><b>CRC Sparse</b><p>Multi-horizon estimates · T+1 / T+3 / T+7</p></div><div className="landing-arch-node"><span>03B · FRONTEND</span><b>React · TypeScript · Vite</b><p>MapLibre GL · interactive maps and insights</p></div></div><i>↓</i><div className="landing-arch-node landing-arch-output"><span>04 · DELIVERY</span><b>KarhutlaGuard workspace</b><p>Forest Fire Map · Forecasting · Forecast Insights · About</p></div></div>
+        <div className="landing-stack-list"><span>React 19</span><span>TypeScript</span><span>Vite</span><span>MapLibre GL</span><span>FastAPI</span><span>Python</span><span>CRC Sparse</span><span>GitHub Actions</span><span>Render</span></div>
       </section>
       <footer className="landing-footer"><span>KARHUTLAGUARD <i>·</i> HACKATHON MVP</span><span>Prototype only · No operational forecasts</span></footer>
     </main>
