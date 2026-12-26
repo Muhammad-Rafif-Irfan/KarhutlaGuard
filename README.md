@@ -13,9 +13,6 @@
   <a href="data/README.md">Data provenance</a>
 </p>
 
-> [!WARNING]
-> **Early Prototype.** FIRMS records are satellite thermal-anomaly detections. Forecast outputs are precomputed research estimates.
-
 ## Overview
 
 KarhutlaGuard brings together satellite thermal-anomaly observations, environmental and geographic context, a 5 km target analysis grid, and **Classical Reservoir Computing (CRC) Sparse** research forecasts for Indonesia.
@@ -98,6 +95,9 @@ These plots are research artifacts, not a claim that CRC Sparse dominates every 
 - FIRMS targets are thermal-anomaly counts.
 - A 5 km target grid is a spatial aggregation/indexing framework; it does not increase the native resolution of ERA5-Land or other input products.
 - Missing cells and dates mean unknown coverage, not zero activity.
+
+> [!WARNING]
+> **Early Prototype.** FIRMS records are satellite thermal-anomaly detections. Forecast outputs are precomputed research estimates.
 
 Implementation details, parameters, and experiment instructions are maintained in [ML/CRC/README.md](ML/CRC/README.md).
 
