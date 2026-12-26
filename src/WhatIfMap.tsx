@@ -59,7 +59,7 @@ export function WhatIfMap({ points, scenarioGrid = null }: Props) {
         source: 'whatif-crc-grid',
         paint: {
           'circle-radius': 12,
-          'circle-color': '#2477c8',
+          'circle-color': '#6d8d72',
           'circle-opacity': 0.96,
           'circle-stroke-color': '#ffffff',
           'circle-stroke-width': 3,
