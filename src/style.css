@@ -289,3 +289,22 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .whatif-results strong{color:#3f5b43;font-size:19px;font-variant-numeric:tabular-nums}
 @media(max-width:760px){.manual-hotspot-form{grid-template-columns:1fr 1fr}.manual-hotspot-form label:nth-child(3){grid-column:1/-1}.whatif-results{grid-template-columns:1fr}.whatif-controls>label{flex-wrap:wrap}}
 @media(max-width:480px){.manual-hotspot-form{grid-template-columns:1fr}.manual-hotspot-form label:nth-child(3){grid-column:auto}.manual-hotspot-form button{width:100%}.manual-hotspot-meta{align-items:flex-start}.manual-hotspot-meta .text-action{margin-left:0}}
+
+/* Expanded operational-style temporary observation form and scenario controls */
+.manual-hotspot-form-rich{display:grid;gap:16px}
+.manual-form-section{padding:14px;border:1px solid #e7ece4;border-radius:7px;background:#fbfcf9}
+.manual-form-section h3,.scenario-profile h3{margin:0 0 12px;color:#405844;font:700 11px Manrope,sans-serif;letter-spacing:.2px}
+.manual-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.manual-form-grid label{display:grid;align-content:start;gap:6px;color:#718074;font-size:9px;font-weight:600}
+.manual-form-grid input,.manual-form-grid select{width:100%;min-width:0;min-height:36px;padding:8px 9px;border:1px solid #dfe6df;border-radius:5px;background:#fff;color:#425347;font:inherit}
+.manual-hotspot-form-rich>.forecast-run-button{justify-self:start;min-width:210px}
+.manual-hotspot-list small{display:block;line-height:1.6}
+.scenario-parameter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.scenario-slider{display:grid;gap:9px;padding:12px;border:1px solid #e5eae2;border-radius:6px;background:#fbfcf9}
+.scenario-slider>span{display:flex;justify-content:space-between;gap:10px;color:#667666;font-size:10px}
+.scenario-slider>span b{color:#405e46;font-size:10px;white-space:nowrap}
+.scenario-slider input[type=range]{width:100%;accent-color:#66815d}
+.scenario-profile{padding:14px 16px;border-left:3px solid #829b76;background:#f3f6ef}
+.scenario-profile p{margin:5px 0;color:#657365;font-size:10px;line-height:1.7}
+@media(max-width:760px){.manual-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scenario-parameter-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.manual-form-grid{grid-template-columns:1fr}.manual-hotspot-form-rich>.forecast-run-button{width:100%;min-width:0}}
