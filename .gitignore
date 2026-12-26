@@ -1,8 +1,43 @@
+# Node / Vite
 node_modules/
-.venv/
 dist/
-__pycache__/
-.pytest_cache/
 *.tsbuildinfo
+.vite/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+htmlcov/
+
+# Secrets and local environment
 .env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local runtime artifacts and generated research outputs
+runtime/
+artifacts/
+tuning_results/
+timeline_benchmark_results/
+capacity_benchmark_results/
+crc_national_smoke_*
+ML/Benchmark/results/*
+!ML/Benchmark/results/.gitkeep
+ML/Benchmark/diagrams/*
+!ML/Benchmark/diagrams/.gitkeep
+
+# Generated spatial outputs (source files and scripts remain tracked)
+data/processed/*.gpkg
+data/processed/*.parquet
+data/processed/*.csv
+data/processed/*.meta.json
+data/processed/model_dataset/
+data/processed/era5land_grid_daily/
+data/processed/2026/
