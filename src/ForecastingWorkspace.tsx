@@ -172,20 +172,20 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       const response = await fetch(`${API_BASE}/api/forecast/grid?${params.toString()}`)
       if (!response.ok) {
         const detail = response.status === 404
-          ? 'Snapshot forecast belum tersedia pada runtime API.'
+          ? 'The forecast is not available right now.'
           : response.status === 503
-            ? 'Artifact forecast atau grid belum dipasang pada runtime API.'
+            ? 'Forecast data is temporarily unavailable.'
             : `Forecast API mengembalikan HTTP ${response.status}.`
         throw new Error(detail)
       }
       const payload = await response.json() as ForecastGrid
-      if (!payload.features?.length) throw new Error('Tidak ada grid eligible pada horizon ini. Grid yang tidak tercakup tetap dianggap unknown, bukan nol.')
+      if (!payload.features?.length) throw new Error('No forecast areas are available for this time range.')
       setGrid(payload)
       if (payload.features.length && mapRef.current) {
         const sortedValues = payload.features.map(feature => feature.properties.hotspot_count_prediction ?? 0).sort((a, b) => a - b)
         const quantile = (fraction: number) => sortedValues[Math.min(sortedValues.length - 1, Math.floor((sortedValues.length - 1) * fraction))]
         const stops = [0, quantile(0.25), quantile(0.5), quantile(0.75), quantile(0.95)].reduce<number[]>((values, value, index) => { values.push(index === 0 ? value : Math.max(value, values[index - 1] + 1e-8)); return values }, [])
-        mapRef.current.setPaintProperty('forecast-results-circles', 'circle-color', ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], stops[0], '#2166ac', stops[1], '#67a9cf', stops[2], '#fddc6c', stops[3], '#f28e2b', stops[4], '#b2182b'])
+        mapRef.current.setPaintProperty('forecast-results-circles', 'circle-color', ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], stops[0], '#557b54', stops[1], '#9bb56a', stops[2], '#fddc6c', stops[3], '#f28e2b', stops[4], '#b2182b'])
       }
       if (payload.features.length) {
         const bounds = new maplibregl.LngLatBounds()
@@ -193,7 +193,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
         if (mapRef.current && !bounds.isEmpty()) mapRef.current.fitBounds(bounds, { padding: 42, maxZoom: 5.5, duration: 650 })
       }
     } catch (cause) {
-      setGridError(cause instanceof Error ? cause.message : 'Tidak dapat memuat hasil forecast.')
+      setGridError(cause instanceof Error ? cause.message : 'Unable to load forecast results.')
     } finally {
       setGridLoading(false)
     }
@@ -206,22 +206,22 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
   return <>
     <div className="page-heading">
       <div>
-        <div className="eyebrow">CRC SPARSE <span>•</span> SPATIAL FORECAST</div>
+        <div className="eyebrow">INDONESIA <span>•</span> FOREST OUTLOOK</div>
         <h1>Forecasting</h1>
-        <p>Jelajahi estimasi deteksi hotspot pada grid 5 km yang memenuhi kriteria kelengkapan data.</p>
+        <p>Explore expected hotspot activity across Indonesia and see which areas may need closer attention.</p>
       </div>
-      <span className="unavailable-pill">RESEARCH PREVIEW ONLY</span>
+      
     </div>
 
     <section className="forecast-hero-strip">
       <div><span className="landing-eyebrow">A CLEARER VIEW OF THE NEXT FEW DAYS</span><h2>Explore where model estimates are concentrated.</h2><p>Compare three forecast horizons, inspect eligible grid cells, and keep uncertainty and coverage limits visible as you explore.</p></div>
-      <div className="forecast-tree-mark" aria-hidden="true">♣</div>
+      <div className="forecast-tree-mark" aria-hidden="true">🌲</div>
     </section>
     <section className="panel forecast-intro">
       <div className="forecast-symbol">⌁</div>
       <div>
-        <h2>{loading ? 'Memeriksa snapshot forecast…' : error ? 'Status forecast tidak tersedia' : readiness?.forecast_available ? 'Snapshot forecast tersedia' : 'Snapshot forecast belum tersedia'}</h2>
-        <p>{readiness?.message || 'Readiness endpoint belum mengembalikan status snapshot.'}</p>
+        <h2>{loading ? 'Preparing the forecast…' : error ? 'Forecast temporarily unavailable' : readiness?.forecast_available ? 'Forecast is ready' : 'Forecast is not available yet'}</h2>
+        <p>{readiness?.message || 'Forecast information is not available right now.'}</p>
       </div>
       <span className="unavailable-pill">{loading ? 'CHECKING' : readiness?.status?.toUpperCase() || 'PENDING'}</span>
     </section>
@@ -233,17 +233,17 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           <span className="horizon-label">FORECAST HORIZON</span>
           <b>{item.horizon}</b>
           <span className="pending-label">◷ &nbsp; {item.status}</span>
-          <small>{item.supported && item.snapshot_available ? 'Research preview available' : 'Pending · no snapshot'}</small>
+          <small>{item.supported && item.snapshot_available ? 'Available' : 'Not available'}</small>
         </div>
       ))}
     </div>
 
-    {temporaryHotspots.length > 0 && <section className="panel manual-scenario-panel"><div className="panel-head"><div><h2>Temporary hotspot scenario</h2><p>{temporaryHotspots.length} user-entered observation(s) are projected into the selected horizon under a simple persistence assumption.</p></div><span className="source-status">SESSION ONLY</span></div><div className="manual-scenario-summary"><strong>{temporaryHotspots.length} <small>input points</small></strong><strong>{horizon} <small>scenario horizon</small></strong><strong>{temporaryHotspots.filter(point => point.status === "verified").length} <small>marked verified by user</small></strong></div><p className="catalog-footnote">Purple markers represent the same user-entered coordinates carried forward as a persistence scenario. This is not a CRC Sparse inference, fire-spread simulation, risk probability, or independently verified forecast. Environmental fields are retained as scenario context only; they do not modify the published model output.</p></section>}
+    {temporaryHotspots.length > 0 && <section className="panel manual-scenario-panel"><div className="panel-head"><div><h2>Added hotspot locations</h2><p>{temporaryHotspots.length} locations added to your current workspace.</p></div><span className="source-status">SESSION ONLY</span></div><div className="manual-scenario-summary"><strong>{temporaryHotspots.length} <small>locations</small></strong><strong>{horizon} <small>outlook</small></strong><strong>{temporaryHotspots.filter(point => point.status === "verified").length} <small>field checked</small></strong></div></section>}
     <section className="panel forecast-run-panel">
       <div className="forecast-run-head">
         <div>
-          <h2>Jalankan tampilan forecast</h2>
-          <p>Memuat snapshot CRC Sparse yang sudah dihasilkan oleh workflow; tidak menjalankan training ulang di API.</p>
+          <h2>National hotspot outlook</h2>
+          <p>Select a forecast period to explore expected hotspot activity across mapped areas.</p>
         </div>
         <span className="source-status">PRECOMPUTED SNAPSHOT</span>
       </div>
@@ -256,7 +256,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           </select>
         </label>
         <button type="button" className="forecast-run-button" onClick={runForecast} disabled={!readiness?.forecast_available || gridLoading}>
-          {gridLoading ? 'Memuat forecast…' : 'Run Forecast'}
+          {gridLoading ? 'Loading…' : 'Update map'}
         </button>
         {grid && <span className="forecast-result-meta">{grid.feature_count.toLocaleString()} grid · {grid.horizon} · origin {grid.origin_date || '—'}</span>}
       </div>
@@ -269,15 +269,15 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
     <section className="forecast-workspace-grid">
       <div className="panel forecast-map-panel">
         <div className="panel-head">
-          <div><h2>Peta estimasi hotspot</h2><p>Titik menunjukkan centroid grid 5 km; warna menunjukkan estimasi jumlah deteksi FIRMS.</p></div>
-          <span className="source-status">{grid ? grid.horizon : 'BELUM DIMUAT'}</span>
+          <div><h2>Expected hotspot activity</h2><p>Colors show the estimated number of satellite hotspot detections.</p></div>
+          <span className="source-status">{grid ? grid.horizon : 'SELECT A PERIOD'}</span>
         </div>
         <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
-        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse · rendah ke tinggi {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} national grids · {manualForecast?.predictions.length ?? 0} manual horizons</span></div>
-        <div className="catalog-footnote">Hanya grid yang lolos pemeriksaan kelengkapan data ditampilkan. Area tanpa titik adalah unknown, bukan nol aktivitas.</div>
+        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse · rendah ke tinggi {manualForecast?.predictions.length ? <><i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse</> : null}<span className="forecast-map-count">{grid?.feature_count ?? 0} areas · {manualForecast?.predictions.length ?? 0} user forecasts</span></div>
+        
       </div>
       <aside className="panel forecast-areas-panel">
-        <div className="panel-head"><div><h2>Area dengan estimasi tertinggi</h2><p>Urutan berdasarkan jumlah deteksi yang diprediksi.</p></div></div>
+        <div className="panel-head"><div><h2>Areas to watch</h2><p>Locations with the highest estimated activity.</p></div></div>
         {!grid && temporaryHotspots.length === 0 && <div className="catalog-message">Pilih horizon lalu klik Run Forecast atau tambahkan hotspot manual dari halaman Forest Fire Map.</div>}{temporaryHotspots.length > 0 && <div className="forecast-area-list">{temporaryHotspots.map((point,index) => <div className="forecast-area-row manual-scenario-row" key={point.id}><span className="forecast-area-rank">M{index+1}</span><span className="forecast-area-main"><b>{point.note || "Manual hotspot"}</b><small>{point.latitude.toFixed(4)}, {point.longitude.toFixed(4)} · persistence assumption · {horizon}</small></span><strong>SESSION</strong></div>)}</div>}
         {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => {
           const [longitude, latitude] = feature.geometry.coordinates
@@ -288,10 +288,10 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
             <strong>{value.toFixed(2)}</strong>
           </button>
         })}</div>}
-        {grid && <div className="catalog-footnote">Nilai CRC Sparse adalah estimasi jumlah deteksi anomali termal VIIRS, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko. Marker manual ditampilkan terpisah sebagai skenario persistensi.</div>}
+        {grid && }
       </aside>
     </section>
 
-    <p className="catalog-footnote forecast-disclaimer">Perkiraan menunjukkan jumlah deteksi anomali termal FIRMS VIIRS pada grid, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko.</p>
+    
   </>
 }
