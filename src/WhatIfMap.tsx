@@ -152,6 +152,6 @@ export function WhatIfMap({ points, scenarioGrid = null }: Props) {
 
   return <div className="whatif-map-shell">
     <div className="whatif-map-canvas"><div ref={node} className="maplibre-mount" /></div>
-    <div className="whatif-map-legend"><i /> Manual observation points <span>{points.length} mapped</span><i className="whatif-crc-legend" /> CRC scenario grid <span>{scenarioGrid ? scenarioGrid.grid_id : "not selected"}</span></div>
+    <div className="whatif-map-legend"><i /> Added hotspot locations <span>{points.length} mapped</span><i className="whatif-crc-legend" /> Scenario location <span>{scenarioGrid ? scenarioGrid.grid_id : "not selected"}</span></div>
   </div>
 }
