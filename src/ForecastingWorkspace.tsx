@@ -94,6 +94,11 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
         map.addSource('manual-crc-results', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         map.addLayer({ id: 'manual-crc-results-circles', type: 'circle', source: 'manual-crc-results', paint: { 'circle-radius': 9, 'circle-color': '#173f8a', 'circle-opacity': 0.95, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
       }
+      if (!map.getSource('selected-forecast-area')) {
+        map.addSource('selected-forecast-area', { type: 'geojson', data: EMPTY_COLLECTION })
+        map.addLayer({ id: 'selected-forecast-area-ring', type: 'circle', source: 'selected-forecast-area', paint: { 'circle-radius': 16, 'circle-color': '#173f8a', 'circle-opacity': 0.18, 'circle-stroke-color': '#173f8a', 'circle-stroke-width': 3 } })
+        map.addLayer({ id: 'selected-forecast-area-pin', type: 'circle', source: 'selected-forecast-area', paint: { 'circle-radius': 6, 'circle-color': '#173f8a', 'circle-opacity': 1, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
       if (!map.getSource('forecast-results')) {
         map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
         map.addLayer({
@@ -163,6 +168,8 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
     setGridLoading(true)
     setGridError('')
     setGrid(null)
+    const selectedSource = mapRef.current?.getSource('selected-forecast-area') as maplibregl.GeoJSONSource | undefined
+    selectedSource?.setData(EMPTY_COLLECTION)
     try {
       const params = new URLSearchParams({
         bbox: '94,-11,142,6',
@@ -219,8 +226,8 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
       {gridError && <div className="catalog-message catalog-error">{gridError}</div>}
     </section>
     <ManualCrcUpload onResult={setManualForecast} />
-    <section className="panel forecast-areas-panel forecast-areas-below"><div className="panel-head"><div><h2>Areas with the highest estimated activity</h2><p>Expected number of satellite detections per mapped grid cell. Fractional model estimates are valid; these are not observed counts.</p></div><span className="source-status">ESTIMATED DETECTIONS / GRID</span></div>
+    <section className="panel forecast-areas-panel forecast-areas-below"><div className="panel-head"><div><h2>Areas with the highest estimated activity</h2><p>Ranked by estimated satellite detections per mapped grid cell.</p></div><span className="source-status">ESTIMATED DETECTIONS / GRID</span></div>
       {!grid && <div className="catalog-message">Update the forecast map to see the leading areas.</div>}
-      {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => { const [longitude, latitude] = feature.geometry.coordinates; const value = feature.properties.hotspot_count_prediction ?? 0; return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}><span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span><span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span><strong title="Expected detections per grid cell">{value.toFixed(2)} <small>detections</small></strong></button> })}</div>}
+      {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => { const [longitude, latitude] = feature.geometry.coordinates; const value = feature.properties.hotspot_count_prediction ?? 0; return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => { const source = mapRef.current?.getSource('selected-forecast-area') as maplibregl.GeoJSONSource | undefined; source?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: feature.geometry, properties: { grid_id: feature.properties.grid_id } }] }); mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 }); }}><span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span><span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span><strong title="Expected detections per grid cell">{value < 1 ? '<1' : Math.round(value).toLocaleString()} <small>detections</small></strong></button> })}</div>}
     </section>
   </>}
