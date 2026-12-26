@@ -102,7 +102,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
           source: 'forecast-results',
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 8],
-            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#e9eee5', 0.1, '#d9c96b', 0.25, '#fddc6c', 0.5, '#f28e2b', 1, '#b2182b'],
+            'circle-color': '#173f8a',
             'circle-opacity': 0.9,
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 1,
@@ -209,7 +209,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
     <section className="panel forecast-map-panel forecast-map-panel-wide">
       <div className="panel-head"><div><h2>National hotspot outlook</h2><p>Estimated hotspot activity across the mapped areas of Indonesia.</p></div><span className="source-status">{grid ? grid.horizon : 'FORECAST MAP'}</span></div>
       <div className="forecast-map-canvas forecast-map-canvas-large"><div ref={mapNode} className="maplibre-mount" /></div>
-      <div className="map-legend"><i className="forecast-legend" /> Lower to higher estimated activity <span className="forecast-map-count">{grid?.feature_count ?? 0} mapped areas</span></div>
+      <div className="map-legend"><i className="forecast-legend" /> National forecast <i className="manual-crc-legend" /> Uploaded CSV forecast <i className="manual-scenario-legend" /> User-entered locations <span className="forecast-map-count">{grid?.feature_count ?? 0} mapped areas</span></div>
     </section>
     <section className="panel forecast-run-panel forecast-controls-below">
       <div className="forecast-run-head"><div><h2>Forecast period</h2><p>T+1 estimates the next day, T+3 estimates three days ahead, and T+7 estimates seven days ahead.</p></div></div>
@@ -219,8 +219,8 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
       {gridError && <div className="catalog-message catalog-error">{gridError}</div>}
     </section>
     <ManualCrcUpload onResult={setManualForecast} />
-    <section className="panel forecast-areas-panel forecast-areas-below"><div className="panel-head"><div><h2>Areas with the highest estimated activity</h2><p>Select a location to view it on the map.</p></div></div>
+    <section className="panel forecast-areas-panel forecast-areas-below"><div className="panel-head"><div><h2>Areas with the highest estimated activity</h2><p>Expected number of satellite detections per mapped grid cell. Fractional model estimates are valid; these are not observed counts.</p></div><span className="source-status">ESTIMATED DETECTIONS / GRID</span></div>
       {!grid && <div className="catalog-message">Update the forecast map to see the leading areas.</div>}
-      {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => { const [longitude, latitude] = feature.geometry.coordinates; const value = feature.properties.hotspot_count_prediction ?? 0; return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}><span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span><span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span><strong>{value.toFixed(2)}</strong></button> })}</div>}
+      {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => { const [longitude, latitude] = feature.geometry.coordinates; const value = feature.properties.hotspot_count_prediction ?? 0; return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}><span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span><span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span><strong title="Expected detections per grid cell">{value.toFixed(2)} <small>detections</small></strong></button> })}</div>}
     </section>
   </>}
