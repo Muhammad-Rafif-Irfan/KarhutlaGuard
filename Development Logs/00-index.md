@@ -1,8 +1,16 @@
 # Development Logs — KarhutlaGuard
 
-**Dokumentasi konsolidasi:** 2026-12-23. Catatan ini dirangkum dari implementasi dan hasil tes yang tersedia; bukan transkrip verbatim atau timestamp per perintah.
+This directory contains historical product-area implementation notes. Several entries describe earlier UI/data states and are not the current specification.
 
-## Log per area produk
+## Current documentation
+
+- [Project status](../docs/PROJECT_STATUS.md) — current capabilities and limitations.
+- [Architecture](../docs/ARCHITECTURE.md) — component responsibilities and data flow.
+- [Deployment](../docs/DEPLOYMENT.md) — local run, Render setup, and workflow map.
+- [Consolidated development history](../docs/DEVELOPMENT_HISTORY.md) — session summaries formerly duplicated across seven chat-log files.
+- [Data provenance](../data/README.md) — source coverage, licenses, and caveats.
+
+## Historical product-area notes
 
 - [01 — Project Architecture](01-project-architecture.md)
 - [02 — Landing Page](02-landing-page.md)
@@ -11,14 +19,4 @@
 - [05 — Forecast Insights](05-tab-3-insights.md)
 - [06 — About](06-tab-4-about.md)
 
-## Ringkasan per sesi prompt
-
-- [chat-01 — MVP foundation](chat-01.md)
-- [chat-02 — Data dan CRC Sparse](chat-02.md)
-- [chat-03 — Peta interaktif dan dokumentasi](chat-03.md)
-- [chat-04 — Bounded FIRMS dan ERA5-Land credential probes](chat-04.md)
-- [chat-05 — FIRMS ulang dan diagnosis S-NPP](chat-05.md)
-- [chat-06 — Benchmark CRC Sparse vs LSTM vs RNN](chat-06.md)
-- [chat-07 — Pipeline akuisisi historis 2024–2025 & daily dataset builder](chat-07.md)
-
-Setiap log memakai bagian: **Goal · Changes · Decisions · Tests · Issues · Next steps**. Status data/model selalu mengikuti hasil nyata; data sintetis tidak disebut observasi dan prediksi belum tervalidasi tetap berstatus pending.
+The area notes are retained as historical records. Use the current documentation above when they disagree with the implementation or current runtime.
