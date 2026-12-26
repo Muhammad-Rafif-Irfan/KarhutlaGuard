@@ -292,22 +292,6 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       </aside>
     </section>
 
-    <section className="panel forecast-readiness">
-      <div className="panel-head"><div><h2>Publication readiness</h2><p>Snapshot dan batasan penggunaan saat ini.</p></div><span className="source-status">RESEARCH PREVIEW</span></div>
-      <div className="readiness-row"><span>Snapshot</span><b>{readiness?.latest_snapshot ? `Available · ${(readiness.latest_snapshot.grid_count ?? 0).toLocaleString()} grid cells` : 'Not generated'}</b></div>
-      <div className="readiness-row"><span>Forecast origin</span><b>{readiness?.latest_snapshot?.origin_date || '—'}</b></div>
-      <div className="readiness-row"><span>Spatial validation</span><b>{readiness?.spatial_validation_complete ? 'Complete' : 'Not independently reviewed'}</b></div>
-      <div className="readiness-row"><span>Generation mode</span><b>{readiness?.generation_mode?.replaceAll('_', ' ') || 'National preview'}</b></div>
-      <div className="forecast-blockers"><b>Current blockers</b><ul>{(readiness?.blockers || ['No forecast snapshot is available.']).map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></div>
-    </section>
-
-    {readiness?.evaluation?.length ? <section className="panel forecast-readiness">
-      <div className="panel-head"><div><h2>Chronological holdout evaluation</h2><p>Forecast estimates compared with persistence on eligible grid cells.</p></div><span className="source-status">RETROSPECTIVE</span></div>
-      <div className="table-wrap"><table><thead><tr><th>HORIZON</th><th>GRID CELLS</th><th>CRC MAE</th><th>PERSISTENCE MAE</th><th>MAE IMPROVEMENT</th></tr></thead>
-        <tbody>{readiness.evaluation.map(item => <tr key={item.horizon}><td>{item.horizon}</td><td>{item.n_grid_cells.toLocaleString()}</td><td>{item.mae.toFixed(3)}</td><td>{item.persistence_mae.toFixed(3)}</td><td>{item.mae_improvement_vs_persistence_pct == null ? '—' : `${item.mae_improvement_vs_persistence_pct.toFixed(1)}%`}</td></tr>)}</tbody>
-      </table></div>
-    </section> : null}
-
     <section className="panel note-panel"><span className="note-icon">ⓘ</span><div><b>Research preview · not operational</b><p>Model menaksir jumlah deteksi anomali termal FIRMS VIIRS. Hasil retrospektif tidak membuktikan kemampuan operasional, mengonfirmasi kebakaran, atau menghasilkan probabilitas kebakaran.</p></div></section>
   </>
 }
