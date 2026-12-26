@@ -83,7 +83,7 @@ def _reservoir_predict(series: np.ndarray, horizon: int, seed: int = 42) -> floa
     lookback = 7
     design, targets = [], []
     for index in range(lookback, len(series)):
-        design.append(np.concatenate([states[index], series[index - lookback:index, 0]]))
+        design.append(np.concatenate([states[index - 1], series[index - lookback:index, 0]]))
         targets.append(math.log1p(series[index, 0]))
     x = np.asarray(design)
     y = np.asarray(targets)
@@ -97,18 +97,16 @@ def _reservoir_predict(series: np.ndarray, horizon: int, seed: int = 42) -> floa
     # supplied values; this is an explicit persistence assumption, not a weather forecast.
     history = series[:, 0].astype(float).tolist()
     exogenous = series[-1, 1:].copy()
+    latest_state = states[-1].copy()
     for _ in range(horizon):
-        latest_state = states[-1].copy()
-        for _step in range(1):
-            sample = np.concatenate([[history[-1]], exogenous])
-            latest_state = (1 - cfg["leak_rate"]) * latest_state + cfg["leak_rate"] * np.tanh(recurrent @ latest_state + input_weights @ sample)
         lag = np.asarray(history[-lookback:], dtype=float)
         if len(lag) < lookback:
             lag = np.pad(lag, (lookback - len(lag), 0))
         vector = np.concatenate([[1.0], latest_state, lag])
         prediction = max(0.0, float(np.expm1(vector @ weights)))
         history.append(prediction)
-        states[-1] = latest_state
+        next_input = np.concatenate([[prediction], exogenous])
+        latest_state = (1 - cfg["leak_rate"]) * latest_state + cfg["leak_rate"] * np.tanh(recurrent @ latest_state + input_weights @ next_input)
     return float(history[-1])
 
 
