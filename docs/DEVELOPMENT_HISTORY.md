@@ -1,6 +1,6 @@
 # Consolidated development history
 
-This file consolidates the seven short session summaries formerly stored as `Development Logs/chat-01.md` through `chat-07.md`. It is a historical record, not the current product specification. For current capabilities and limitations, see [Project status](PROJECT_STATUS.md).
+This file is the consolidated historical record of the project. The former `Development Logs/` folder contained superseded product-area notes and has been retired. This history is not the current product specification; for current capabilities and limitations, see [Project status](PROJECT_STATUS.md).
 
 ## 2026-12-23 — MVP foundation, data provenance, and map
 
