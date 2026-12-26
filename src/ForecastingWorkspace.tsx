@@ -53,7 +53,7 @@ type Props = {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
 const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] as ForecastFeature[] }
 
-export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, error, onRetry }: Props) {
+export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRetry }: Props) {
   const [horizon, setHorizon] = React.useState<ForecastHorizon>('T+1')
   const [grid, setGrid] = React.useState<ForecastGrid | null>(null)
   const [gridLoading, setGridLoading] = React.useState(false)
