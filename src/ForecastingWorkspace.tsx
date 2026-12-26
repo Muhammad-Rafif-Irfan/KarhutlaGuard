@@ -1,3 +1,4 @@
+import { ManualCrcUpload, type ManualForecast } from './ManualCrcUpload'
 import React from 'react'
 import maplibregl from 'maplibre-gl'
 
@@ -60,6 +61,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
   const mapNode = React.useRef<HTMLDivElement>(null)
   const mapRef = React.useRef<maplibregl.Map | null>(null)
   const [mapReady, setMapReady] = React.useState(false)
+  const [manualForecast, setManualForecast] = React.useState<ManualForecast | null>(null)
 
   React.useEffect(() => {
     if (!mapNode.current || mapRef.current) return
@@ -88,6 +90,10 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
         map.addSource('manual-scenario', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         map.addLayer({ id: 'manual-scenario-circles', type: 'circle', source: 'manual-scenario', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 6, 6, 10], 'circle-color': '#8b5bb5', 'circle-opacity': 0.88, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
       }
+      if (!map.getSource('manual-crc-results')) {
+        map.addSource('manual-crc-results', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        map.addLayer({ id: 'manual-crc-results-circles', type: 'circle', source: 'manual-crc-results', paint: { 'circle-radius': 9, 'circle-color': '#2477c8', 'circle-opacity': 0.95, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
       if (!map.getSource('forecast-results')) {
         map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
         map.addLayer({
@@ -113,6 +119,15 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           .setText(`${String(properties.grid_id || 'Grid cell')} · ${Number.isFinite(count) ? count.toFixed(3) : '—'} estimated detections · ${String(properties.target_date || '')}`)
           .addTo(map)
       })
+      map.on('click', 'manual-crc-results-circles', event => {
+        const feature = event.features?.[0]
+        if (!feature?.properties) return
+        const p = feature.properties
+        const label = 'Manual CRC Sparse · ' + String(p.horizon) + ' · ' + Number(p.hotspot_count_prediction).toFixed(3) + ' estimated detections · ' + String(p.target_date)
+        new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat(event.lngLat).setText(label).addTo(map)
+      })
+      map.on('mouseenter', 'manual-crc-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'manual-crc-results-circles', () => { map.getCanvas().style.cursor = '' })
       map.on('mouseenter', 'forecast-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', 'forecast-results-circles', () => { map.getCanvas().style.cursor = '' })
       setMapReady(true)
@@ -136,6 +151,13 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
     const source = mapRef.current?.getSource('forecast-results') as maplibregl.GeoJSONSource | undefined
     source?.setData(grid as unknown as Parameters<maplibregl.GeoJSONSource['setData']>[0])
   }, [grid, mapReady])
+
+  React.useEffect(() => {
+    if (!mapReady) return
+    const source = mapRef.current?.getSource('manual-crc-results') as maplibregl.GeoJSONSource | undefined
+    const features = (manualForecast?.predictions || []).map(item => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [item.longitude, item.latitude] as [number, number] }, properties: { horizon: item.horizon, target_date: item.target_date, hotspot_count_prediction: item.hotspot_count_prediction, source: 'manual_crc_sparse' } }))
+    source?.setData({ type: 'FeatureCollection', features })
+  }, [manualForecast, mapReady])
 
   const runForecast = async () => {
     setGridLoading(true)
@@ -236,6 +258,8 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       {!readiness?.forecast_available && <div className="catalog-footnote">Snapshot belum terpasang pada runtime API. Artifact GitHub Actions tidak otomatis tersedia untuk backend.</div>}
     </section>
 
+    <ManualCrcUpload onResult={setManualForecast} />
+
     <section className="forecast-workspace-grid">
       <div className="panel forecast-map-panel">
         <div className="panel-head">
@@ -243,7 +267,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           <span className="source-status">{grid ? grid.horizon : 'BELUM DIMUAT'}</span>
         </div>
         <div className="forecast-map-canvas"><div ref={mapNode} className="maplibre-mount" /></div>
-        <div className="map-legend"><i className="forecast-legend" /> Estimasi rendah → tinggi <span className="forecast-map-count">{grid?.feature_count ?? 0} grid</span></div>
+        <div className="map-legend"><i className="forecast-legend" /> Nasional CRC Sparse <i style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2477c8',marginLeft:12}} /> Manual CRC Sparse <span className="forecast-map-count">{grid?.feature_count ?? 0} national grids · {manualForecast?.predictions.length ?? 0} manual horizons</span></div>
         <div className="catalog-footnote">Hanya grid yang lolos pemeriksaan kelengkapan data ditampilkan. Area tanpa titik adalah unknown, bukan nol aktivitas.</div>
       </div>
       <aside className="panel forecast-areas-panel">
