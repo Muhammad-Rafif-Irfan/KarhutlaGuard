@@ -24,14 +24,6 @@ type DataSourcesPayload = { status: string; provenance_file: string; sources: Da
 type FirmsFeature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: [number, number] }; properties: { acq_date: string; acq_time: string; satellite: string; confidence: string | null; frp: number | null; daynight: string | null; record_type: string } }
 type FirmsPayload = { type: 'FeatureCollection'; status: string; is_confirmed_fire: false; sensors: Record<string, number>; feature_count: number; coverage_note: string; features: FirmsFeature[] }
 type FirmsInsights = { status: string; total_detections: number; dates_with_records: string[]; daily: { date: string; detections: number; noaa20: number; noaa21: number; mean_frp_mw: number | null }[]; daynight: { D: number; N: number; unknown: number }; mean_frp_mw: number | null; coverage_note: string }
-type SpatialGridProperties = { grid_id: string; grid_col: number; grid_row: number; cell_size_m: number; cell_area_km2: number; land_fraction: number; centroid_lon: number; centroid_lat: number }
-type SpatialCellPanel = { status: string; grid_id: string; date: string; record: Record<string, unknown>; semantics: Record<string, string>; source_notes: Record<string, string> }
-type SpatialReadiness = {
-  status: string; available: boolean; grid_available: boolean; panel_available: boolean
-  grid_cells: number | null; date_range: string[] | null; months_available: string[]
-  expected_months: number; static_features: { peatland: boolean | null; worldcover: boolean | null }
-  map_layer_available: boolean; message: string; limitations: string[]
-}
 type ForecastReadiness = { status: string; forecast_available: boolean; operational?: boolean; generation_mode: string; latest_snapshot: null | { id?: string; created_at?: string; model_version?: string; origin_date?: string; grid_count?: number; prediction_count?: number }; spatial_validation_complete: boolean; horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]; blockers: string[]; message: string; evaluation?: { horizon: string; n_grid_date_samples: number; n_grid_cells: number; mae: number; rmse: number; persistence_mae: number; persistence_rmse: number; mae_improvement_vs_persistence_pct: number | null }[]; limitations?: string[] }
 type ProvinceBoundary = { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: any } }
 type ProvinceBoundaries = { type: 'FeatureCollection'; features: ProvinceBoundary[] }
@@ -127,17 +119,6 @@ function App() {
   const [insightsLoading, setInsightsLoading] = React.useState(false)
   const [insightsError, setInsightsError] = React.useState('')
   const [insightsRetry, setInsightsRetry] = React.useState(0)
-  const [spatialReadiness, setSpatialReadiness] = React.useState<SpatialReadiness | null>(null)
-  const [spatialLoading, setSpatialLoading] = React.useState(false)
-  const [spatialError, setSpatialError] = React.useState('')
-  const [spatialRetry, setSpatialRetry] = React.useState(0)
-  const [spatialGridStatus, setSpatialGridStatus] = React.useState('Zoom in to load 5 km grid cells.')
-  const [spatialGridCount, setSpatialGridCount] = React.useState(0)
-  const [selectedSpatialCell, setSelectedSpatialCell] = React.useState<SpatialGridProperties | null>(null)
-  const [selectedSpatialPanel, setSelectedSpatialPanel] = React.useState<SpatialCellPanel | null>(null)
-  const [spatialCellDate, setSpatialCellDate] = React.useState('')
-  const [spatialCellLoading, setSpatialCellLoading] = React.useState(false)
-  const [spatialCellError, setSpatialCellError] = React.useState('')
   const [forecastReadiness, setForecastReadiness] = React.useState<ForecastReadiness | null>(null)
   const [forecastLoading, setForecastLoading] = React.useState(false)
   const [forecastError, setForecastError] = React.useState('')
@@ -214,45 +195,6 @@ function App() {
     const stillVisible = visibleFirmsFeatures.some(feature => feature.properties.acq_date === selectedHotspot.properties.acq_date && feature.properties.acq_time === selectedHotspot.properties.acq_time && feature.properties.satellite === selectedHotspot.properties.satellite && feature.geometry.coordinates[0] === selectedHotspot.geometry.coordinates[0] && feature.geometry.coordinates[1] === selectedHotspot.geometry.coordinates[1])
     if (!stillVisible) setSelectedHotspot(null)
   }, [visibleFirmsFeatures, selectedHotspot])
-  React.useEffect(() => {
-    if (!started || tab !== 'Forest Fire Map') return
-    let active = true
-    setSpatialLoading(true)
-    setSpatialError('')
-    const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
-    fetch(apiBase + '/api/spatial/readiness')
-      .then(response => {
-        if (!response.ok) throw new Error('API returned HTTP ' + response.status)
-        return response.json() as Promise<SpatialReadiness>
-      })
-      .then(payload => { if (active) { setSpatialReadiness(payload); setSpatialCellDate(current => current || payload.date_range?.[1] || '') } })
-      .catch(error => { if (active) setSpatialError(error instanceof Error ? error.message : 'Unable to load spatial dataset readiness.') })
-      .finally(() => { if (active) setSpatialLoading(false) })
-    return () => { active = false }
-  }, [started, tab, spatialRetry])
-  React.useEffect(() => {
-    if (!selectedSpatialCell) {
-      setSelectedSpatialPanel(null)
-      setSpatialCellError('')
-      setSpatialCellLoading(false)
-      return
-    }
-    let active = true
-    setSpatialCellLoading(true)
-    setSpatialCellError('')
-    setSelectedSpatialPanel(null)
-    const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
-    const dateQuery = spatialCellDate ? `?date=${encodeURIComponent(spatialCellDate)}` : ''
-    fetch(`${apiBase}/api/spatial/cell/${encodeURIComponent(selectedSpatialCell.grid_id)}${dateQuery}`)
-      .then(response => {
-        if (!response.ok) throw new Error(response.status === 503 ? 'Daily grid panel is not installed in this API runtime.' : `Cell detail API returned HTTP ${response.status}`)
-        return response.json() as Promise<SpatialCellPanel>
-      })
-      .then(payload => { if (active) setSelectedSpatialPanel(payload) })
-      .catch(error => { if (active) setSpatialCellError(error instanceof Error ? error.message : 'Unable to load daily grid attributes.') })
-      .finally(() => { if (active) setSpatialCellLoading(false) })
-    return () => { active = false }
-  }, [selectedSpatialCell, spatialCellDate])
   React.useEffect(() => {
     if (!started || (tab !== 'Forecasting' && tab !== 'Forest Fire Map')) return
     let active = true
@@ -532,7 +474,7 @@ function App() {
 <div className="table-wrap"><table><thead><tr><th>PERIODE</th><th>TANGGAL</th><th>KONDISI SAAT INI</th><th>SKENARIO</th><th>PERUBAHAN</th></tr></thead><tbody>{whatIfResult.comparison.map(item => <tr key={item.horizon}><td>{item.horizon}</td><td>{item.target_date}</td><td>{item.baseline_prediction.toFixed(3)}</td><td>{item.scenario_prediction.toFixed(3)}</td><td>{item.absolute_change > 0 ? '+' : ''}{item.absolute_change.toFixed(3)}</td></tr>)}</tbody></table></div>
 <ul className="whatif-limitations">{whatIfResult.limitations.map(item => <li key={item}>{item}</li>)}</ul>
 </>}
-</section><div className="whatif-output-grid"><section className="panel whatif-output-map"><div className="panel-head"><div><h3>Peta titik skenario</h3><p>Marker ungu adalah input manual; marker skenario CRC menandai grid yang dihitung ulang.</p></div><span className="source-status">INPUT MANUAL</span></div><WhatIfMap points={temporaryHotspots} scenarioGrid={whatIfResult ? { grid_id: whatIfResult.grid_id, latitude: whatIfResult.centroid_lat, longitude: whatIfResult.centroid_lon, comparison: whatIfResult.comparison } : null}/></section></div><button type="button" className="text-action" onClick={() => { setWhatIf(current => ({...current,rainfall:20,temperature:32})); setWhatIfResult(null); setWhatIfError('') }}>Reset parameter CRC</button></section></>}</>}{tab === 'About' && <><div className="page-heading"><div><div className="eyebrow">PROJECT NOTES <span>•</span> TRANSPARENCY FIRST</div><h1>About KarhutlaGuard</h1><p>An early interface concept for exploring forest fire monitoring workflows.</p></div></div><section className="about-grid"><article className="panel about-card"><span className="about-icon">✳</span><h2>Purpose</h2><p>KarhutlaGuard is a prototype concept for making forest fire information easier to inspect. This build demonstrates interface structure and data status handling only.</p></article><article className="panel about-card"><span className="about-icon">◉</span><h2>Data provenance</h2><p>The map separates a limited acquired FIRMS hotspot-detection sample from independently toggleable synthetic demo markers. The project also maintains a provenance catalog for reference datasets, with coverage gaps and limitations shown explicitly.</p></article><article className="panel about-card"><span className="about-icon">⌁</span><h2>Forecast status</h2><p>A national forecast preview is displayed only for 5 km cells with sufficient source data. It is not operational, independently approved, or a confirmed-fire forecast.</p></article></section><section className="panel source-catalog"><div className="panel-head"><div><h2>Dataset source catalog</h2><p>Loaded from the backend provenance manifest · not a claim of model-ready coverage</p></div><span className="catalog-source">data/manifest.json</span></div>
+</section><div className="whatif-output-grid"><section className="panel whatif-output-map"><div className="panel-head"><div><h3>Peta titik skenario</h3><p>Marker ungu adalah input manual; marker skenario CRC menandai grid yang dihitung ulang.</p></div><span className="source-status">INPUT MANUAL</span></div><WhatIfMap points={temporaryHotspots} scenarioGrid={whatIfResult ? { grid_id: whatIfResult.grid_id, latitude: whatIfResult.centroid_lat, longitude: whatIfResult.centroid_lon, comparison: whatIfResult.comparison } : null}/></section></div><button type="button" className="text-action" onClick={() => { setWhatIf(current => ({...current,rainfall:20,temperature:32})); setWhatIfResult(null); setWhatIfError('') }}>Atur ulang skenario</button></section></>}</>}{tab === 'About' && <><div className="page-heading"><div><div className="eyebrow">PROJECT NOTES <span>•</span> TRANSPARENCY FIRST</div><h1>About KarhutlaGuard</h1><p>An early interface concept for exploring forest fire monitoring workflows.</p></div></div><section className="about-grid"><article className="panel about-card"><span className="about-icon">✳</span><h2>Purpose</h2><p>KarhutlaGuard is a prototype concept for making forest fire information easier to inspect. This build demonstrates interface structure and data status handling only.</p></article><article className="panel about-card"><span className="about-icon">◉</span><h2>Data provenance</h2><p>The map separates a limited acquired FIRMS hotspot-detection sample from independently toggleable synthetic demo markers. The project also maintains a provenance catalog for reference datasets, with coverage gaps and limitations shown explicitly.</p></article><article className="panel about-card"><span className="about-icon">⌁</span><h2>Forecast status</h2><p>A national forecast preview is displayed only for 5 km cells with sufficient source data. It is not operational, independently approved, or a confirmed-fire forecast.</p></article></section><section className="panel source-catalog"><div className="panel-head"><div><h2>Dataset source catalog</h2><p>Loaded from the backend provenance manifest · not a claim of model-ready coverage</p></div><span className="catalog-source">data/manifest.json</span></div>
 {sourcesLoading && <div className="catalog-message">Loading dataset provenance…</div>}
 {sourcesError && <div className="catalog-message catalog-error"><span>Could not load the source catalog: {sourcesError}</span><button onClick={() => { setSourcesLoaded(false); setSourcesError(''); setSourcesRetry(value => value + 1) }}>Retry</button></div>}
 {!sourcesLoading && !sourcesError && sourcesLoaded && dataSources.length === 0 && <div className="catalog-message">The manifest contains no dataset records.</div>}
