@@ -339,8 +339,8 @@ function App() {
     map.on('error', () => { if (!fallbackApplied) { fallbackApplied = true; map.setStyle(fallbackStyle) } })
     map.on('load', () => {
       map.addSource('spatial-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-      map.addLayer({ id: 'spatial-grid-fill', type: 'fill', source: 'spatial-grid', paint: { 'fill-color': '#d49a55', 'fill-opacity': 0.10 } })
-      map.addLayer({ id: 'spatial-grid-outline', type: 'line', source: 'spatial-grid', paint: { 'line-color': '#a96d32', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.35, 8, 1.1], 'line-opacity': 0.72 } })
+      map.addLayer({ id: 'spatial-grid-fill', type: 'fill', source: 'spatial-grid', paint: { 'fill-color': '#d49a55', 'fill-opacity': 0 } })
+      map.addLayer({ id: 'spatial-grid-outline', type: 'line', source: 'spatial-grid', paint: { 'line-color': '#a96d32', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.35, 8, 1.1], 'line-opacity': 0 } })
       map.addSource('forecast-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       map.addLayer({ id: 'forecast-grid-circles', type: 'circle', source: 'forecast-grid', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 7], 'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#dce8dc', 1, '#e9c46a', 5, '#e58b4a', 20, '#b84432'], 'circle-opacity': 0.88, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.1 } })
       map.addSource('firms-detections', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
