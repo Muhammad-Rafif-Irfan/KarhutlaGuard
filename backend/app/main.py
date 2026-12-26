@@ -772,6 +772,149 @@ def spatial_cell_detail(grid_id: str, date: str | None = None):
     }
 
 
+class WhatIfForecastRequest(BaseModel):
+    grid_id: str = Field(min_length=1, max_length=64)
+    start_date: str
+    end_date: str
+    temperature_c: float = Field(ge=-20, le=60)
+    rainfall_mm: float = Field(ge=0, le=500)
+
+
+@app.post("/api/forecast/what-if")
+def what_if_forecast(request: WhatIfForecastRequest):
+    """Compare baseline and one-day environmental perturbation for a single installed grid series."""
+    from datetime import date as date_type, timedelta
+    from fastapi import HTTPException
+    from .manual_crc import forecast_manual_dataset, ManualDatasetError
+
+    try:
+        start = date_type.fromisoformat(request.start_date)
+        end = date_type.fromisoformat(request.end_date)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="start_date and end_date must use YYYY-MM-DD.")
+    if end < start:
+        raise HTTPException(status_code=422, detail="end_date must not be before start_date.")
+    day_count = (end - start).days + 1
+    if day_count < 30 or day_count > 365:
+        raise HTTPException(status_code=422, detail="Select 30–365 consecutive calendar days.")
+    if not request.grid_id.strip():
+        raise HTTPException(status_code=422, detail="grid_id must not be blank.")
+
+    model_dir = SPATIAL_DATA_DIR / "model_dataset"
+    manifest_path = model_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=503, detail="The installed daily 2026 panel is not available.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        date_range = manifest.get("date_range", [])
+        if len(date_range) != 2 or start < date_type.fromisoformat(date_range[0]) or end > date_type.fromisoformat(date_range[1]):
+            raise HTTPException(status_code=422, detail="The selected range is outside installed daily-panel coverage.")
+        import pyarrow.parquet as pq
+        months = manifest.get("monthly_outputs", [])
+        month_files = {}
+        cursor = start.replace(day=1)
+        while cursor <= end:
+            matches = [item for item in months if isinstance(item, dict) and item.get("month") == cursor.strftime("%Y-%m")]
+            if len(matches) != 1:
+                raise HTTPException(status_code=503, detail=f"Daily panel month {cursor:%Y-%m} is missing or ambiguous.")
+            filename = matches[0].get("file")
+            if not isinstance(filename, str) or Path(filename).name != filename:
+                raise HTTPException(status_code=503, detail="The daily-panel manifest contains an invalid filename.")
+            month_path = model_dir / filename
+            if not month_path.is_file():
+                raise HTTPException(status_code=503, detail=f"Daily panel file {filename} is missing.")
+            table = pq.read_table(
+                month_path,
+                filters=[("grid_id", "=", request.grid_id), ("date", ">=", start.isoformat()), ("date", "<=", end.isoformat())],
+            )
+            for row in table.to_pylist():
+                month_files[row["date"]] = row
+            if cursor.month == 12:
+                cursor = cursor.replace(year=cursor.year + 1, month=1)
+            else:
+                cursor = cursor.replace(month=cursor.month + 1)
+    except HTTPException:
+        raise
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(status_code=503, detail=f"Could not validate the installed daily panel: {exc}")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not read the daily panel for What-if: {exc}")
+
+    expected_dates = [(start + timedelta(days=offset)).isoformat() for offset in range(day_count)]
+    missing_dates = [day for day in expected_dates if day not in month_files]
+    if missing_dates:
+        raise HTTPException(status_code=422, detail=f"Grid series has {len(missing_dates)} missing daily rows; missing dates are not imputed.")
+    incomplete_firms = [day for day in expected_dates if month_files[day].get("firms_covered") is not True or month_files[day].get("firms_hotspot_count") is None]
+    if incomplete_firms:
+        raise HTTPException(status_code=422, detail=f"FIRMS coverage is incomplete on {len(incomplete_firms)} selected day(s); narrow the date range.")
+    incomplete_weather = [
+        day for day in expected_dates
+        if month_files[day].get("t2m_00_utc_c") is None
+        or month_files[day].get("t2m_12_utc_c") is None
+        or month_files[day].get("tp_daily_mm") is None
+    ]
+    if incomplete_weather:
+        raise HTTPException(status_code=422, detail=f"ERA5-Land temperature or precipitation is missing on {len(incomplete_weather)} selected day(s); narrow the date range.")
+
+    baseline_rows = []
+    for day in expected_dates:
+        row = month_files[day]
+        baseline_rows.append({
+            "date": day,
+            "hotspot_count": row["firms_hotspot_count"],
+            "temperature_c": (float(row["t2m_00_utc_c"]) + float(row["t2m_12_utc_c"])) / 2.0,
+            "rainfall_mm": float(row["tp_daily_mm"]),
+        })
+    scenario_rows = [dict(row) for row in baseline_rows]
+    # Perturb only the final observed day's environmental inputs. The CRC recursive
+    # forecast then carries these final exogenous values forward as a stated assumption.
+    actual_last_temperature = scenario_rows[-1]["temperature_c"]
+    actual_last_rainfall = scenario_rows[-1]["rainfall_mm"]
+    scenario_rows[-1]["temperature_c"] = request.temperature_c
+    scenario_rows[-1]["rainfall_mm"] = request.rainfall_mm
+    try:
+        baseline = forecast_manual_dataset(baseline_rows, latitude=0.0, longitude=0.0)
+        scenario = forecast_manual_dataset(scenario_rows, latitude=0.0, longitude=0.0)
+    except ManualDatasetError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail=f"CRC Sparse could not fit this grid series: {exc}")
+
+    baseline_by_horizon = {item["horizon"]: item for item in baseline["predictions"]}
+    scenario_by_horizon = {item["horizon"]: item for item in scenario["predictions"]}
+    comparison = []
+    for horizon in ("T+1", "T+3", "T+7"):
+        base_value = baseline_by_horizon[horizon]["hotspot_count_prediction"]
+        scenario_value = scenario_by_horizon[horizon]["hotspot_count_prediction"]
+        comparison.append({
+            "horizon": horizon,
+            "target_date": scenario_by_horizon[horizon]["target_date"],
+            "baseline_prediction": base_value,
+            "scenario_prediction": scenario_value,
+            "absolute_change": round(scenario_value - base_value, 4),
+        })
+    return {
+        "status": "research_preview",
+        "operational": False,
+        "grid_id": request.grid_id,
+        "date_range": [start.isoformat(), end.isoformat()],
+        "training_rows": day_count,
+        "scenario_applied_to": "final_observed_day_environmental_inputs_only",
+        "actual_final_day_inputs": {"temperature_c": actual_last_temperature, "rainfall_mm": actual_last_rainfall},
+        "scenario_final_day_inputs": {"temperature_c": request.temperature_c, "rainfall_mm": request.rainfall_mm},
+        "exogenous_assumption": "Final observed-day environmental values are held constant during recursive forecast; this is not a weather forecast.",
+        "comparison": comparison,
+        "limitations": [
+            "Single grid cell only; not a national spatial rerun.",
+            "Baseline and scenario are separately fitted CRC Sparse models using the same grid history.",
+            "Scenario modifies only the final observed day's temperature and precipitation inputs.",
+            "FIRMS values are VIIRS thermal-anomaly detections, not confirmed fires.",
+            "This is model sensitivity analysis, not a causal estimate or operational forecast.",
+            "Humidity, wind, fuel dryness, and fire-spread dynamics are not included because they are not available as daily inputs in this installed 2026 panel.",
+        ],
+    }
+
+
 class ManualTemporalRow(BaseModel):
     date: str
     hotspot_count: float
