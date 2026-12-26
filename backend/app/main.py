@@ -563,8 +563,10 @@ def spatial_readiness():
         }
 
     expected = []
-    cursor = date(start.year, start.month, 1)
-    final_month = date(end.year, end.month, 1)
+    # Readiness is evaluated against the full calendar years touched by the panel.
+    # A manifest covering only January must still report February–December as missing.
+    cursor = date(start.year, 1, 1)
+    final_month = date(end.year, 12, 1)
     while cursor <= final_month:
         expected.append(cursor.strftime("%Y-%m"))
         cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
