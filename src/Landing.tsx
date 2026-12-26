@@ -43,9 +43,9 @@ export function Landing({ onStart }: LandingProps) {
           <p>KarhutlaGuard brings forest-fire information into one accessible workspace—helping users explore where thermal anomalies are detected, inspect spatial patterns, and review short-range model estimates with their data limitations in view.</p>
         </div>
         <div className="purpose-points">
-          <article><span className="purpose-icon purpose-icon-observe" aria-hidden="true">◉</span><span>01 · OBSERVE</span><b>See the signals</b><p>Explore acquired VIIRS hotspot detections and their source context.</p></article>
-          <article><span className="purpose-icon purpose-icon-forecast" aria-hidden="true">⌁</span><span>02 · ANTICIPATE</span><b>Explore the outlook</b><p>Review CRC Sparse estimates across T+1, T+3, and T+7 horizons.</p></article>
-          <article><span className="purpose-icon purpose-icon-insight" aria-hidden="true">✳</span><span>03 · UNDERSTAND</span><b>Keep evidence visible</b><p>See coverage gaps, model comparisons, and what the prototype cannot conclude.</p></article>
+          <article><span className="purpose-icon purpose-icon-observe" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.8v2.4M22.2 12h-2.4M12 22.2v-2.4M1.8 12h2.4"/></svg></span><span>01 · OBSERVE</span><b>See the signals</b><p>Explore acquired VIIRS hotspot detections and their source context.</p></article>
+          <article><span className="purpose-icon purpose-icon-forecast" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 17.5 9 11l4 3.5 7-8"/><path d="M14.5 6.5H20V12"/></svg></span><span>02 · ANTICIPATE</span><b>Explore the outlook</b><p>Review CRC Sparse estimates across T+1, T+3, and T+7 horizons.</p></article>
+          <article><span className="purpose-icon purpose-icon-insight" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>03 · UNDERSTAND</span><b>Keep evidence visible</b><p>See coverage gaps, model comparisons, and what the prototype cannot conclude.</p></article>
         </div>
       </section>
 
