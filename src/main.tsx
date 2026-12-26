@@ -123,7 +123,7 @@ function App() {
   const [forecastLoading, setForecastLoading] = React.useState(false)
   const [forecastError, setForecastError] = React.useState('')
   const [forecastRetry, setForecastRetry] = React.useState(0)
-  const [forecastMapEnabled, setForecastMapEnabled] = React.useState(false)
+  const [forecastMapEnabled] = React.useState(false)
   const [forecastMapHorizon, setForecastMapHorizon] = React.useState<'T+1' | 'T+3' | 'T+7'>('T+1')
   const [forecastMapStatus, setForecastMapStatus] = React.useState('Forecast overlay is off.')
   const visibleFirmsFeatures = React.useMemo(() => (firmsData?.features || []).filter(feature => {
