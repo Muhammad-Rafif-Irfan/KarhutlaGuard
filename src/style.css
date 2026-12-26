@@ -350,3 +350,8 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .whatif-compare-columns strong{font-size:20px;line-height:1.2;color:#304d3a;font-variant-numeric:tabular-nums}
 .whatif-compare-columns small{font-size:9px;color:#829087}
 @media(max-width:600px){.whatif-compare-columns{grid-template-columns:1fr}}
+
+.whatif-map-legend .whatif-crc-legend{display:inline-block;width:11px;height:11px;margin-left:12px;border:2px solid #fff;border-radius:50%;background:#2477c8;box-shadow:0 0 0 1px #2477c8}
+.whatif-run-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0}
+.whatif-limitations{margin:12px 0 0;padding-left:18px;color:#788579;font-size:9px;line-height:1.7}
+.scenario-slider input[type=text],.scenario-slider input[type=date]{width:100%;min-width:0;padding:8px;border:1px solid #dfe6df;border-radius:5px;background:#fff;color:#425347;font:inherit}
