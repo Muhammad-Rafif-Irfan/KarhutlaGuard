@@ -1,43 +1,149 @@
-# KarhutlaGuard
+<p align="center">
+  <img src="public/karhutlaguard-banner.svg" alt="KarhutlaGuard — Forest Fire Monitoring and Spatial Forecasting" width="100%">
+</p>
 
-KarhutlaGuard is an Indonesia-focused forest-fire monitoring and forecasting **MVP/research preview**. It combines satellite thermal-anomaly detections, a 5 km spatial analysis grid, environmental/geographic context, and CRC Sparse research outputs.
+<p align="center">
+  <strong>Indonesia-focused forest-fire monitoring and spatial forecasting research preview</strong>
+</p>
 
-> **Important:** KarhutlaGuard is not an operational fire-monitoring or emergency-response system. FIRMS detections are satellite thermal anomalies, not confirmed fires. Forecast outputs are research previews, not operational predictions.
+<p align="center">
+  <a href="docs/PROJECT_STATUS.md">Project status</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/DEPLOYMENT.md">Deployment</a> ·
+  <a href="data/README.md">Data provenance</a>
+</p>
+
+> [!WARNING]
+> **Research preview — not an operational fire-monitoring or emergency-response system.** FIRMS records are satellite thermal-anomaly detections, not confirmed fires. Forecast outputs are precomputed research estimates and must not be used for emergency response.
+
+## Overview
+
+KarhutlaGuard brings together satellite thermal-anomaly observations, environmental and geographic context, a 5 km target analysis grid, and **Classical Reservoir Computing (CRC) Sparse** research forecasts for Indonesia.
+
+The application separates five kinds of information so they are not confused:
+- **FIRMS detections** — observed satellite thermal anomalies.
+- **National forecast** — predictions from a published CRC Sparse research snapshot.
+- **Uploaded CSV forecast** — results generated from a user's uploaded input.
+- **User-entered locations** — temporary points for What-if scenarios.
+- **Demo data** — synthetic examples, explicitly labelled as illustrative.
+
+## Application structure
+
+The application is split into the user-facing web client, API, data preparation pipeline, and offline model workflow.
+
+```mermaid
+flowchart TB
+    subgraph UI["Frontend · React + TypeScript + Vite"]
+      LAND["Landing"]
+      MAP["Forest Fire Map"]
+      FC["Forecasting"]
+      INS["Forecast Insights / What-if"]
+      ABOUT["About"]
+    end
+
+    subgraph API["Backend · FastAPI"]
+      OBS["FIRMS observations"]
+      GRID["5 km spatial grid & cell details"]
+      READY["Forecast readiness"]
+      PRED["Published forecast grid"]
+      UPLOAD["Manual CSV / scenario endpoints"]
+    end
+
+    subgraph DATA["Data preparation"]
+      RAW["FIRMS · ERA5-Land · geographic inputs"]
+      PRE["Spatial preprocessing & grid aggregation"]
+      PANEL["Grid-daily feature panel"]
+      RAW --> PRE --> PANEL
+    end
+
+    subgraph MODEL["Offline research workflow"]
+      ADAPTER["CRC spatial dataset adapter"]
+      RES["Sparse recurrent reservoir"]
+      READOUT["Ridge readouts · T+1 / T+3 / T+7"]
+      SNAP["Versioned forecast snapshot"]
+      PANEL --> ADAPTER --> RES --> READOUT --> SNAP
+    end
+
+    LAND --> API
+    MAP --> OBS
+    MAP --> GRID
+    FC --> READY
+    FC --> PRED
+    INS --> UPLOAD
+    SNAP --> PRED
+    PANEL --> GRID
+```
+
+**Runtime boundary:** model fitting, holdout evaluation, and forecast generation happen offline in the research workflow. The API serves the published spatial and forecast artifacts; an API request does not train the model or trigger fresh inference.
+
+For a deeper component breakdown, see [Architecture](docs/ARCHITECTURE.md).
+
+## CRC Sparse: how forecasting works
+
+KarhutlaGuard uses a **sparse Classical Reservoir Computing (CRC)** model. Reservoir computing maps a time sequence into a higher-dimensional dynamic state using a recurrent network whose internal weights are fixed after initialization. A lightweight readout is trained to predict the target.
+
+### Model flow
+
+```mermaid
+flowchart LR
+    A["Daily inputs per grid cell<br/>FIRMS count + environmental features"] --> B["Preprocessing<br/>log1p selected variables<br/>train-only min-max scaling"]
+    B --> C["Sparse recurrent reservoir<br/>fixed input & recurrent weights"]
+    C --> D["State update<br/>tanh + leak rate"]
+    D --> E["Concatenate input and reservoir state"]
+    E --> F["Ridge readout"]
+    F --> G1["T+1"]
+    F --> G3["T+3"]
+    F --> G7["T+7"]
+```
+
+### Main stages
+
+1. **Prepare daily sequences.** Each spatial grid cell has a time-ordered series with a hotspot-count target and available numeric environmental features. Only eligible consecutive segments are retained; missing observations are not silently filled with zero.
+2. **Transform and scale inputs.** Hotspot counts and rainfall/precipitation/runoff variables receive `log1p`. Min-max bounds are fitted on chronological training rows only, then applied to later rows.
+3. **Build the sparse reservoir.** A seeded random recurrent matrix is sparsified using a configured connection density and scaled to a target spectral radius. Input weights and recurrent weights remain fixed during readout fitting.
+4. **Update reservoir state.** At each time step, the previous input, previous reservoir state, and bias pass through a `tanh` activation. A leak-rate update controls how much of the candidate state replaces the previous state.
+5. **Train direct readouts.** The input features and reservoir state are concatenated. Separate Ridge readouts are fitted for T+1, T+3, and T+7 targets. These are direct horizon predictions, not recursive rollouts.
+6. **Evaluate chronologically.** Holdout target dates must occur after the global training cutoff. CRC metrics are compared with a persistence baseline that carries forward the origin-day hotspot count.
+
+### What “Sparse” means
+
+The recurrent reservoir does not use a fully connected internal matrix. Only a configured fraction of recurrent connections is retained (the tuned benchmark configuration currently uses density 0.03). This reduces the number of active recurrent weights while preserving a nonlinear state representation. Reservoir weights are fixed; the Ridge readout is the trainable part of this pipeline.
+
+### Current research status and limitations
+
+- The published 2026 output is a **precomputed `research_preview` snapshot**, not live inference.
+- Forecast horizons are T+1, T+3, and T+7.
+- The snapshot is marked `operational=false` and `supported=false`; passing tests or obtaining retrospective metrics does not establish operational forecast skill.
+- The current 2026 experiment uses a bounded, nationally distributed candidate sample and only cells with sufficient contiguous, complete source data.
+- The 2026 standalone experiment is not merged with the 2024–2025 baseline and does not establish multi-year generalization.
+- FIRMS targets are thermal-anomaly counts, not verified fire labels.
+- A 5 km target grid is a spatial aggregation/indexing framework; it does not increase the native resolution of ERA5-Land or other input products.
+- Missing cells and dates mean unknown coverage, not zero activity.
+
+Implementation details, parameters, and experiment instructions are maintained in [ML/CRC/README.md](ML/CRC/README.md).
 
 ## Product areas
 
-- **Landing** — project overview and research context.
-- **Forest Fire Map** — MapLibre map for FIRMS detections, spatial-grid context, and separately identified map layers.
-- **Forecasting** — national CRC Sparse forecast snapshot, forecast horizons, and uploaded CSV workflow.
-- **Forecast Insights** — analysis and What-if interface; user-entered locations and manual inputs remain distinct from national forecast data.
-- **About** — project, data provenance, model, and limitations.
+| Area | Purpose |
+|---|---|
+| Landing | Project overview and research context |
+| Forest Fire Map | FIRMS detections, spatial grid context, and map layers |
+| Forecasting | National CRC Sparse snapshot, horizons, and uploaded CSV workflow |
+| Forecast Insights | Analysis and What-if scenarios |
+| About | Model, data provenance, and limitations |
 
-Observed detections, national forecast predictions, uploaded-CSV results, user-entered locations, and synthetic demo markers are separate data categories. Their legends and colors must not be conflated.
+## Tech stack
 
-## Current status
-
-The published 2026 CRC Sparse snapshot has been reported as `research_preview`, with origin date `2026-12-17`, 1,200 grid cells, and 3,600 predictions. It is precomputed and non-operational. Check `GET /api/forecast/readiness` for the live runtime status; do not assume that a successful API health check means a forecast artifact is installed.
-
-See [Project status](docs/PROJECT_STATUS.md) for current capabilities, boundaries, and items not yet claimed.
-
-## Architecture
-
-- Frontend: React 19, TypeScript, Vite, MapLibre GL, and Recharts.
-- Backend: FastAPI.
-- Research: Python CRC Sparse implementation and model benchmarks.
-- Data: reproducible spatial preprocessing, source manifests, and grid-level artifacts.
-- CI/research workflows: GitHub Actions.
-- API deployment: Render Blueprint and Docker.
-
-See [Architecture](docs/ARCHITECTURE.md) for component responsibilities and data flow.
-
-## Requirements
-
-- Node.js 20+ and npm.
-- Python 3.11 recommended.
-- Docker is optional for local API container testing.
+- **Frontend:** React, TypeScript, Vite, MapLibre GL, Recharts.
+- **Backend:** Python, FastAPI.
+- **Forecasting:** NumPy, pandas, scikit-learn, sparse reservoir features, Ridge readouts.
+- **Data:** FIRMS VIIRS, ERA5-Land, geographic and land-cover reference inputs.
+- **Automation:** GitHub Actions.
+- **Deployment:** Docker and Render for the API; static hosting for the frontend.
 
 ## Run locally
+
+Requirements: Node.js 20+, npm, and Python 3.11 recommended. Docker is optional.
 
 ### 1. Start the API
 
@@ -50,20 +156,20 @@ source .venv/bin/activate
 uvicorn backend.app.main:app --reload
 ```
 
-API base URL: `http://localhost:8000`.
+API: `http://localhost:8000`.
 
 ### 2. Start the frontend
 
-In a second terminal:
+In another terminal:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Frontend URL: `http://localhost:5173`. Set `VITE_API_BASE_URL` at build time if the API is not at `http://localhost:8000`.
+Frontend: `http://localhost:5173`. Set `VITE_API_BASE_URL` at build time when the API is hosted elsewhere.
 
-Some map and forecast features require runtime artifacts to be installed in the API environment. Their absence is reported by readiness endpoints; the app should not treat missing artifacts as zero activity.
+Some map and forecast features require runtime artifacts in the API environment. Check readiness endpoints rather than interpreting missing artifacts as zero activity.
 
 ## Verify
 
@@ -81,56 +187,37 @@ uv pip install --python .venv/bin/python -r ML/Benchmark/requirements.txt
 .venv/bin/python -m pytest ML/Benchmark/tests -q
 ```
 
-Spatial data validation may require the optional packages in `data/requirements-validation.txt`.
-
 ## Research workflows
 
-- `ML/CRC/`: CRC Sparse model, preprocessing, spatial dataset adapter, inference, evaluation, and forecast generation.
-- `ML/Benchmark/`: CRC Sparse vs LSTM vs RNN benchmark implementation.
-- `data/processed/`: source acquisition, 5 km grid generation, FIRMS aggregation, ERA5-Land mapping/features, static covariates, and panel assembly.
-- `.github/workflows/`: automated tests, data pipelines, 2026 extension, forecast evaluation, and runtime artifact publishing.
+- `ML/CRC/` — CRC Sparse implementation, spatial dataset preparation, inference, evaluation, and benchmark scripts.
+- `ML/Benchmark/` — comparative CRC Sparse, RNN, and LSTM benchmarks.
+- `data/processed/` — source acquisition, 5 km grid creation, FIRMS aggregation, ERA5-Land features, and panel assembly.
+- `.github/workflows/` — tests, spatial-data pipelines, 2026 extension, forecast evaluation, and runtime artifact publishing.
 
-See [Deployment and workflows](docs/DEPLOYMENT.md), [Spatial preprocessing](data/processed/SPATIAL_PREPROCESSING.md), and the relevant ML README files before running research jobs.
-
-## Data and scientific limitations
-
-- FIRMS VIIRS records are thermal-anomaly detections, not confirmed fires.
-- NOAA-20/NOAA-21 samples are separate sensor records; cross-sensor deduplication is not assumed.
-- The target grid is 5 km for spatial indexing/aggregation. ERA5-Land and other input products retain their native source resolution and provenance.
-- Missing observations, uncovered dates, and absent forecast cells are unknown, not zero.
-- The 2026 forecast is a versioned, offline-generated research snapshot. The API does not train models or trigger inference.
-- Synthetic fixtures are illustrative only and are not observations.
-- WorldCover is a static 2021 covariate; peatland attributes are harmonized source inputs, not 5 km field measurements.
-- No operational fire-confirmation, emergency-response, causal, or validated real-time forecast claim is made.
-
-Full source provenance, licenses, acquisition status, coverage, and caveats are recorded in [data/README.md](data/README.md) and [data/manifest.json](data/manifest.json).
+See [Deployment and workflows](docs/DEPLOYMENT.md) and [Spatial preprocessing](data/processed/SPATIAL_PREPROCESSING.md) before running data or model jobs.
 
 ## API endpoints
 
-- `GET /api/health` — process health.
-- `GET /api/data/sources` — dataset provenance catalog.
-- `GET /api/observations/firms` — FIRMS observations with date/satellite filters.
-- `GET /api/spatial/readiness` — spatial artifact availability.
-- `GET /api/spatial/grid` — viewport-filtered 5 km grid GeoJSON.
-- `GET /api/spatial/cell/{grid_id}` — selected grid-cell daily details.
-- `GET /api/forecast/readiness` — forecast snapshot and validation status.
-- `GET /api/forecast/grid` — viewport/horizon-filtered forecast GeoJSON.
-
-Use the readiness endpoints before interpreting map or forecast availability. See [Deployment](docs/DEPLOYMENT.md) for runtime setup and verification.
-
-## Repository guide
-
-| Path | Contents |
+| Endpoint | Purpose |
 |---|---|
-| `src/` | Frontend application and tests |
-| `backend/` | FastAPI application, runtime scripts, and tests |
-| `ML/CRC/` | CRC Sparse research implementation |
-| `ML/Benchmark/` | Comparative model benchmarks |
-| `data/` | Source data, provenance, preprocessing, and tests |
-| `.github/workflows/` | CI and research/data workflows |
-| `docs/` | Current status, architecture, deployment, and consolidated history |
-| `Development Logs/` | Historical product-area implementation notes |
+| `GET /api/health` | Process health |
+| `GET /api/data/sources` | Dataset provenance catalog |
+| `GET /api/observations/firms` | FIRMS observations and filters |
+| `GET /api/spatial/readiness` | Spatial artifact availability |
+| `GET /api/spatial/grid` | Viewport-filtered 5 km grid |
+| `GET /api/spatial/cell/{grid_id}` | Selected grid-cell daily details |
+| `GET /api/forecast/readiness` | Forecast snapshot and validation status |
+| `GET /api/forecast/grid` | Viewport/horizon-filtered forecast |
 
-## Branch policy
+## Documentation
 
-Active development and deployment configuration for this work live on `feature/spatial-grid-5km`. This cleanup does not merge or retarget the branch.
+- [Project status](docs/PROJECT_STATUS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Deployment and GitHub Actions](docs/DEPLOYMENT.md)
+- [Development history](docs/DEVELOPMENT_HISTORY.md)
+- [Data sources and provenance](data/README.md)
+- [CRC Sparse methodology](ML/CRC/README.md)
+
+## Branch
+
+Active work for the spatial-grid release is maintained on `feature/spatial-grid-5km`. This documentation update does not merge the branch into `main`.
