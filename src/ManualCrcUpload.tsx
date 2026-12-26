@@ -134,7 +134,7 @@ export function ManualCrcUpload({ onResult }: { onResult: (result: ManualForecas
   }
 
   return <section className="panel forecast-run-panel">
-    <div className="forecast-run-head"><div><h2>Forecast from your hotspot data</h2><p>Upload daily hotspot records for one or more locations. Forecasts for each location will appear together on the map.</p></div><span className="source-status">SESSION ONLY</span></div>
+    <div className="forecast-run-head"><div><h2>Forecast from your hotspot data</h2><p>Upload daily hotspot records for one or more locations. Forecasts for each location will appear together on the map.</p></div><span className="source-status">YOUR DATA</span></div>
     <div className="forecast-controls">
       <label>Hotspot CSV<input type="file" accept=".csv,text/csv" onChange={event => { setFile(event.target.files?.[0] || null); setResult(null); onResult(null); setError('') }}/></label>
       <label>Default latitude<input type="number" min="-11" max="6" step="0.0001" value={latitude} onChange={event => setLatitude(event.target.value)}/></label>
