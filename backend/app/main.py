@@ -897,6 +897,8 @@ def what_if_forecast(request: WhatIfForecastRequest):
         "status": "research_preview",
         "operational": False,
         "grid_id": request.grid_id,
+        "centroid_lat": float(month_files[expected_dates[-1]].get("centroid_lat")),
+        "centroid_lon": float(month_files[expected_dates[-1]].get("centroid_lon")),
         "date_range": [start.isoformat(), end.isoformat()],
         "training_rows": day_count,
         "scenario_applied_to": "final_observed_day_environmental_inputs_only",
