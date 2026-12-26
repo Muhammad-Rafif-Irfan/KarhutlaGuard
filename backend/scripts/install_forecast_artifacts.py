@@ -19,6 +19,7 @@ import httpx
 API = "https://api.github.com"
 GRID_ARTIFACT = "karhutlaguard-grid-2026-runtime"
 FORECAST_ARTIFACT = "karhutlaguard-forecast-2026-runtime"
+PANEL_ARTIFACT = "karhutlaguard-daily-panel-2026-runtime"
 
 
 def artifact_id(client: httpx.Client, repo: str, run_id: int, name: str) -> int:
@@ -63,6 +64,43 @@ def extract_unique_member(archive: Path, filename: str, destination: Path) -> No
                 target.write(chunk)
 
 
+
+def extract_panel_artifact(archive: Path, destination: Path) -> dict:
+    """Extract a validated compact model_dataset directory without path traversal."""
+    destination.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as bundle:
+        members = [item for item in bundle.infolist() if not item.is_dir()]
+        names = {Path(item.filename).name for item in members}
+        if not members or "manifest.json" not in names:
+            raise RuntimeError("Daily panel artifact is empty or has no manifest.json.")
+        manifest = json.loads(bundle.read(next(item for item in members if Path(item.filename).name == "manifest.json")).decode("utf-8"))
+        monthly = manifest.get("monthly_outputs")
+        if not isinstance(monthly, list) or len(monthly) != 12:
+            raise RuntimeError("Daily panel manifest must contain 12 monthly files.")
+        required = {"manifest.json"}
+        for entry in monthly:
+            filename = entry.get("file") if isinstance(entry, dict) else None
+            if not isinstance(filename, str) or Path(filename).name != filename:
+                raise RuntimeError(f"Invalid monthly panel filename: {filename!r}")
+            required.add(filename)
+        if not required.issubset(names):
+            raise RuntimeError(f"Daily panel artifact is missing files: {sorted(required - names)}")
+        for item in members:
+            relative = Path(item.filename)
+            if relative.is_absolute() or ".." in relative.parts:
+                raise RuntimeError(f"Unsafe daily panel artifact path: {item.filename!r}")
+            target = destination / relative.name
+            with bundle.open(item) as source, target.open("wb") as output:
+                shutil.copyfileobj(source, output)
+        return {
+            "grid_cells": manifest.get("grid_cells"),
+            "date_range": manifest.get("date_range"),
+            "monthly_files": len(monthly),
+            "panel_grid_ids": len(manifest.get("panel_grid_ids", [])),
+            "snapshot_id": manifest.get("forecast_snapshot_id"),
+        }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default="Muhammad-Rafif-Irfan/KarhutlaGuard")
@@ -94,16 +132,20 @@ def main() -> None:
         temp_dir = Path(temp)
         grid_zip = temp_dir / "grid.zip"
         forecast_zip = temp_dir / "forecast.zip"
+        panel_zip = temp_dir / "panel.zip"
         grid_tmp = temp_dir / "indonesia_grid_5km.gpkg"
         forecast_tmp = temp_dir / "latest.json"
 
         with httpx.Client(headers=headers, timeout=httpx.Timeout(120.0, connect=30.0)) as client:
             grid_id = artifact_id(client, args.repo, args.spatial_run_id, GRID_ARTIFACT)
             forecast_id = artifact_id(client, args.repo, args.forecast_run_id, FORECAST_ARTIFACT)
+            panel_id = artifact_id(client, args.repo, args.spatial_run_id, PANEL_ARTIFACT)
             print(f"Downloading {GRID_ARTIFACT} (artifact {grid_id})")
             download_artifact(client, args.repo, grid_id, grid_zip)
             print(f"Downloading {FORECAST_ARTIFACT} (artifact {forecast_id})")
             download_artifact(client, args.repo, forecast_id, forecast_zip)
+            print(f"Downloading {PANEL_ARTIFACT} (artifact {panel_id})")
+            download_artifact(client, args.repo, panel_id, panel_zip)
 
         extract_unique_member(grid_zip, "indonesia_grid_5km.gpkg", grid_tmp)
         extract_unique_member(forecast_zip, "latest.json", forecast_tmp)
@@ -117,6 +159,8 @@ def main() -> None:
         if not snapshot["predictions"]:
             raise RuntimeError("The downloaded forecast snapshot contains no predictions.")
 
+        panel_staged = temp_dir / "model_dataset"
+        panel_report = extract_panel_artifact(panel_zip, panel_staged)
         grid_target = args.output_dir / "indonesia_grid_5km.gpkg"
         forecast_target = forecasts_dir / "latest.json"
         grid_staged = args.output_dir / ".indonesia_grid_5km.gpkg.tmp"
@@ -125,12 +169,23 @@ def main() -> None:
         shutil.copyfile(forecast_tmp, forecast_staged)
         os.replace(grid_staged, grid_target)
         os.replace(forecast_staged, forecast_target)
+        panel_target = args.output_dir / "model_dataset"
+        panel_backup = temp_dir / "model_dataset.previous"
+        if panel_target.exists():
+            panel_target.rename(panel_backup)
+        try:
+            panel_staged.rename(panel_target)
+        except Exception:
+            if panel_backup.exists():
+                panel_backup.rename(panel_target)
+            raise
 
     print(json.dumps({
         "status": "installed_research_preview",
         "output_dir": str(args.output_dir.resolve()),
         "grid_file": str((args.output_dir / "indonesia_grid_5km.gpkg").resolve()),
         "forecast_file": str((args.output_dir / "forecasts" / "latest.json").resolve()),
+        "daily_panel": panel_report,
         "origin_date": snapshot.get("origin_date"),
         "grid_count": snapshot.get("grid_count"),
         "prediction_count": snapshot.get("prediction_count"),
