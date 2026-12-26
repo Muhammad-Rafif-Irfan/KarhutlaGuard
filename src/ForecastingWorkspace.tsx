@@ -216,7 +216,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRe
     <section className="panel forecast-map-panel forecast-map-panel-wide">
       <div className="panel-head"><div><h2>National hotspot outlook</h2><p>Estimated hotspot activity across the mapped areas of Indonesia.</p></div><span className="source-status">{grid ? grid.horizon : 'FORECAST MAP'}</span></div>
       <div className="forecast-map-canvas forecast-map-canvas-large"><div ref={mapNode} className="maplibre-mount" /></div>
-      <div className="map-legend"><i className="forecast-legend" /> National forecast <i className="manual-crc-legend" /> Uploaded CSV forecast <i className="manual-scenario-legend" /> User-entered locations <span className="forecast-map-count">{grid?.feature_count ?? 0} mapped areas</span></div>
+      <div className="map-legend forecast-map-legend"><i className="forecast-legend" /> National forecast <i className="manual-crc-legend" /> Uploaded CSV forecast <i className="manual-scenario-legend" /> User-entered locations <span className="forecast-map-count">{grid?.feature_count ?? 0} mapped areas</span></div>
     </section>
     <section className="panel forecast-run-panel forecast-controls-below">
       <div className="forecast-run-head"><div><h2>Forecast period</h2><p>T+1 estimates the next day, T+3 estimates three days ahead, and T+7 estimates seven days ahead.</p></div></div>
