@@ -512,7 +512,7 @@ def spatial_readiness():
         "static_features": {"peatland": None, "worldcover": None},
         "map_layer_available": grid_path.is_file(),
         "limitations": [
-            "The installed 2026 runtime bundle contains grid geometry and the precomputed forecast snapshot, not the daily model panel.",
+            "The installed 2026 runtime bundle includes grid geometry, a precomputed national preview, and a compact daily panel for the 1,200 forecast-covered grid cells.",
             "Peatland and WorldCover were intentionally excluded from the standalone 2026 forecast artifact; they are not missing required inputs for that preview.",
             "A 5 km target grid does not imply 5 km native resolution for source datasets.",
             "FIRMS detections are thermal anomalies, not confirmed fires.",
