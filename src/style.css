@@ -372,3 +372,29 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .whatif-baseline-compare{padding:20px}
 .whatif-run-actions .catalog-footnote{max-width:560px}
 @media(max-width:760px){.insight-narrative-grid{grid-template-columns:1fr}.province-summary{padding:16px}.whatif-panel{padding:15px}}
+
+
+/* Forest-inspired workspace finish */
+:root{--forest-950:#10251b;--forest-800:#214632;--forest-650:#3f704b;--forest-400:#91ad78;--moss-200:#e8efe2;--bark-100:#f5f3e9}
+body{background:#f2f5ef}
+.sidebar{background:linear-gradient(165deg,#10281d 0%,#173a29 62%,#10251b 100%)}
+.content{position:relative;isolation:isolate}
+.content:before{content:"";position:absolute;z-index:-1;pointer-events:none;top:0;right:0;width:min(46vw,520px);height:210px;opacity:.32;background:radial-gradient(ellipse at 80% 5%,#a8bd8c55 0 12%,transparent 48%),radial-gradient(ellipse at 96% 38%,#62865a35 0 17%,transparent 48%),radial-gradient(ellipse at 68% 48%,#c5d2a544 0 11%,transparent 46%);animation:canopy-breathe 12s ease-in-out infinite alternate}
+.panel,.forecast-hero-strip,.page-heading{animation:forest-rise .48s ease both}
+.panel{transition:box-shadow .22s ease,border-color .22s ease,transform .22s ease}
+.panel:hover{border-color:#d4e0d2;box-shadow:0 9px 24px rgba(31,66,43,.055)}
+.forecast-hero-strip{border-color:#d6e2d1;background:linear-gradient(112deg,#e6efe1 0%,#eff2e5 56%,#e4eadb 100%)}
+.forecast-tree-mark{font-size:0;width:220px;height:185px;right:28px;bottom:-4px;opacity:.72;transform:none;background:linear-gradient(145deg,transparent 0 24%,#6e9068 24% 27%,transparent 27%),linear-gradient(35deg,transparent 0 30%,#527c57 30% 33%,transparent 33%);clip-path:polygon(50% 0,63% 24%,58% 24%,75% 48%,67% 48%,88% 74%,60% 74%,60% 100%,40% 100%,40% 74%,12% 74%,33% 48%,25% 48%,42% 24%,37% 24%)}
+.forecast-tree-mark:before,.forecast-tree-mark:after{content:"";position:absolute;inset:12% 22%;background:linear-gradient(135deg,#78976b,#315c3e);clip-path:polygon(50% 0,100% 75%,68% 75%,82% 100%,18% 100%,32% 75%,0 75%);opacity:.78}
+.forecast-tree-mark:after{inset:35% 4% 0 47%;opacity:.38;transform:scale(.72)}
+.nav-item,.forecast-run-button,.forecast-example-button,.text-action,.province-bar-row{transition:background .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}
+.forecast-run-button:hover,.forecast-example-button:hover,.province-bar-row:hover{transform:translateY(-1px)}
+.map-panel,.forecast-map-panel{border-color:#dce6da}
+.province-summary{padding:24px 30px;margin:18px 0}
+.province-summary .province-bars{padding:12px 8px 14px}
+.province-summary .province-bar-row{padding:9px 8px;gap:16px;border-radius:6px}
+.insight-story{background:linear-gradient(145deg,#fff,#f8faf6)}
+.insight-story .eyebrow{color:#628268}
+@keyframes forest-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes canopy-breathe{from{transform:translate3d(0,0,0);opacity:.22}to{transform:translate3d(-12px,5px,0);opacity:.42}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
