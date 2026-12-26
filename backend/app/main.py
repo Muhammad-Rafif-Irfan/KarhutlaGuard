@@ -499,21 +499,21 @@ SPATIAL_DATA_DIR = Path(
 
 @app.get("/api/spatial/readiness")
 def spatial_readiness():
-    """Report the installed spatial assets without mixing the 2026 preview with the 2024–2025 plan."""
+    """Report installed grid and daily-panel coverage without assuming one year only."""
     model_dir = SPATIAL_DATA_DIR / "model_dataset"
     manifest_path = model_dir / "manifest.json"
     grid_path = SPATIAL_DATA_DIR / "indonesia_grid_5km.gpkg"
     base = {
         "grid_available": grid_path.is_file(),
         "grid_cells": None,
-        "date_range": ["2026-01-01", "2026-12-31"],
+        "date_range": None,
         "months_available": [],
-        "expected_months": 12,
+        "expected_months": 0,
         "static_features": {"peatland": None, "worldcover": None},
         "map_layer_available": grid_path.is_file(),
         "limitations": [
-            "The installed 2026 runtime bundle includes grid geometry, a precomputed national preview, and a compact daily panel for the 1,200 forecast-covered grid cells.",
-            "Peatland and WorldCover were intentionally excluded from the standalone 2026 forecast artifact; they are not missing required inputs for that preview.",
+            "The installed daily panel is a compact subset for forecast-covered grid cells, not the full national grid.",
+            "Peatland and WorldCover may be absent from the standalone 2026 bundle.",
             "A 5 km target grid does not imply 5 km native resolution for source datasets.",
             "FIRMS detections are thermal anomalies, not confirmed fires.",
         ],
@@ -524,7 +524,7 @@ def spatial_readiness():
             "status": "artifact_not_installed",
             "available": False,
             "panel_available": False,
-            "message": "The 2026 target-grid geometry is not installed in this API runtime.",
+            "message": "The 5 km target-grid geometry is not installed in this API runtime.",
         }
     if not manifest_path.is_file():
         return {
@@ -532,7 +532,7 @@ def spatial_readiness():
             "status": "grid_and_forecast_preview_only",
             "available": False,
             "panel_available": False,
-            "message": "The 2026 grid and forecast snapshot are installed. Daily per-grid source records are not installed, so What-if cannot yet rerun CRC Sparse against modified real observations.",
+            "message": "Grid geometry and forecast preview are installed, but the daily per-grid panel is not installed.",
         }
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -546,26 +546,29 @@ def spatial_readiness():
         }
 
     date_range = manifest.get("date_range")
-    start_year = None
-    if isinstance(date_range, list) and len(date_range) == 2:
-        try:
-            start_year = date.fromisoformat(date_range[0]).year
-            start = date.fromisoformat(date_range[0])
-            end = date.fromisoformat(date_range[1])
-        except (TypeError, ValueError):
-            start_year = None
-    else:
-        start = end = None
-    if start_year is None or start.year != date(start.year, 1, 1) or end.month != 12 or end.day != 31 or end.year != start.year:
+    try:
+        if not isinstance(date_range, list) or len(date_range) != 2:
+            raise ValueError("date_range must contain start and end dates")
+        start = date.fromisoformat(date_range[0])
+        end = date.fromisoformat(date_range[1])
+        if start > end:
+            raise ValueError("date_range is reversed")
+    except (TypeError, ValueError):
         return {
             **base,
             "status": "invalid_manifest",
             "available": False,
             "panel_available": False,
-            "message": "The installed manifest does not describe one complete calendar-year dataset.",
+            "message": "The installed manifest has an invalid date range.",
         }
 
-    expected = [f"{start.year}-{month:02d}" for month in range(1, 13)]
+    expected = []
+    cursor = date(start.year, start.month, 1)
+    final_month = date(end.year, end.month, 1)
+    while cursor <= final_month:
+        expected.append(cursor.strftime("%Y-%m"))
+        cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
+
     monthly_outputs = manifest.get("monthly_outputs", [])
     monthly_files = {
         item.get("month"): item.get("file")
@@ -574,28 +577,36 @@ def spatial_readiness():
         and isinstance(item.get("file"), str)
         and Path(item["file"]).name == item["file"]
     } if isinstance(monthly_outputs, list) else {}
-    months = sorted(month for month, filename in monthly_files.items()
-                    if month in expected and (model_dir / filename).is_file())
-    missing = [month for month in expected if month not in months]
+    months_declared = [month for month in expected if month in monthly_files]
+    months_available = [
+        month for month in months_declared
+        if (model_dir / monthly_files[month]).is_file()
+    ]
+    missing_months = [month for month in expected if month not in months_declared]
+    missing_monthly_files = [month for month in months_declared if month not in months_available]
+    date_range_complete = start == date(start.year, 1, 1) and end == date(end.year, 12, 31)
+    complete = date_range_complete and not missing_months and not missing_monthly_files
     static = {
         "peatland": bool(manifest.get("peat_features_included")),
         "worldcover": bool(manifest.get("worldcover_features_included")),
     }
-    complete = not missing
     return {
         **base,
-        "status": "available" if complete else "panel_incomplete",
+        "status": "available" if complete else "pilot_available",
         "available": complete,
         "panel_available": True,
         "grid_cells": manifest.get("grid_cells"),
         "date_range": date_range,
-        "months_available": months,
-        "expected_months": 12,
-        "missing_months": missing,
+        "months_available": months_available,
+        "expected_months": len(expected),
+        "missing_months": missing_months,
+        "missing_monthly_files": missing_monthly_files,
+        "date_range_complete": date_range_complete,
         "static_features": static,
         "message": (
-            f"The complete {start.year} daily panel is installed."
-            if complete else f"The {start.year} daily panel is incomplete; missing months: {', '.join(missing)}."
+            f"The complete daily panel for {start.year}" + (f"–{end.year}" if end.year != start.year else "") + " is installed."
+            if complete else
+            f"A partial daily panel is installed ({len(months_available)} of {len(expected)} expected months available)."
         ),
     }
 
