@@ -85,15 +85,15 @@
 <text x="770" y="984" class="tiny">NumPy · pandas · GeoPandas · PyArrow · scikit-learn · Vitest · Testing Library · pytest · GitHub Actions · Docker · Render</text>
 
 <!-- Connectors, placed last -->
-<path class="line" d="M188 226H218V290H245"/><text x="194" y="246" class="tiny"><tspan x="194">browser</tspan><tspan x="194" dy="13">interface</tspan></text>
+<path class="line" d="M188 226H218V290H245"/><text x="194" y="198" class="tiny" style="paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round"><tspan x="194">browser</tspan><tspan x="194" dy="13">interface</tspan></text>
 <path class="line" d="M635 290H760"/><text x="665" y="263" class="tiny"><tspan x="665">HTTPS REST</tspan><tspan x="665" dy="13">/ GeoJSON</tspan></text>
 <path class="line" d="M1150 290H1280"/><text x="1170" y="263" class="tiny"><tspan x="1170">read snapshot</tspan><tspan x="1170" dy="13">/ grid / panel</tspan></text>
 <path class="line" d="M955 450V500"/><text x="978" y="472" class="tiny"><tspan x="978">hosts</tspan><tspan x="978" dy="13">API</tspan></text>
-<path class="line" d="M440 450V470H735V600H760"/><text x="545" y="450" class="tiny"><tspan x="545">serves built</tspan><tspan x="545" dy="13">assets</tspan></text>
+<path class="line" d="M440 450V470H735V600H760"/><text x="555" y="448" class="tiny" style="paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round"><tspan x="555">serves built</tspan><tspan x="555" dy="13">assets</tspan></text>
 <path class="line" d="M308 650H390"/><text x="315" y="623" class="tiny"><tspan x="315">acquire</tspan><tspan x="315" dy="13">/ prepare</tspan></text>
-<path class="line" d="M690 650H730V845H770"/><text x="700" y="730" class="tiny"><tspan x="700">eligible grid-day</tspan><tspan x="700" dy="13">series</tspan></text>
-<path class="line" d="M1150 845H1225V650H1280"/><text x="1170" y="817" class="tiny"><tspan x="1170">snapshot +</tspan><tspan x="1170" dy="13">evaluation</tspan></text>
-<path class="line" d="M1420 555V390"/><text x="1435" y="455" class="tiny"><tspan x="1435">install</tspan><tspan x="1435" dy="13">/ publish</tspan></text>
+<path class="line" d="M690 650H730V845H770"/><text x="718" y="682" text-anchor="end" class="tiny" style="paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round"><tspan x="718">eligible grid-day</tspan><tspan x="718" dy="13">series</tspan></text>
+<path class="line" d="M1150 845H1225V650H1280"/><text x="1160" y="820" class="tiny" style="paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round"><tspan x="1160">snapshot +</tspan><tspan x="1160" dy="13">evaluation</tspan></text>
+<path class="line" d="M1420 555V390"/><text x="1450" y="455" class="tiny" style="paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round"><tspan x="1450">install</tspan><tspan x="1450" dy="13">/ publish</tspan></text>
 <path class="dash" d="M955 755V735H955V705"/><text x="1170" y="726" class="tiny" text-anchor="middle"><tspan x="1170">manual CSV</tspan><tspan x="1170" dy="13">&amp; what-if inference</tspan></text>
 <path class="dash" d="M1280 610H1215V600H1150"/><text x="1215" y="566" class="tiny" text-anchor="middle"><tspan x="1215">artifact download</tspan><tspan x="1215" dy="13">at startup</tspan></text>
 </svg>
