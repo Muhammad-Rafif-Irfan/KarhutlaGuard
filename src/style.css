@@ -482,3 +482,41 @@ body{background:#f2f5ef}
 .forest-art-bottom{justify-content:flex-start;flex-wrap:wrap;gap:9px}
 .forest-art-bottom span{color:#8a9a80}.forest-art-bottom b{margin-right:14px;color:#38533b;font-size:9px}
 @media(max-width:760px){.architecture-split,.about-benchmark-grid,.landing-arch-columns{grid-template-columns:1fr}.about-architecture,.about-benchmark{padding:15px}.about-benchmark-grid img{height:190px}.forest-art-scene{height:280px}.forest-coordinate,.forest-scene-caption{font-size:7px}}
+
+
+/* Richer architecture diagrams: explicit stages, responsibilities and data flow */
+.landing-architecture-flow{max-width:900px;gap:0}
+.landing-arch-stage,.architecture-stage{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 84px;align-items:stretch;gap:15px;width:100%;padding:19px 20px;border:1px solid #d8e4d6;border-radius:10px;background:linear-gradient(115deg,rgba(247,250,244,.98),rgba(255,255,255,.97));box-shadow:0 9px 24px rgba(32,65,42,.055);text-align:left}
+.landing-stage-index,.architecture-stage-number{display:grid;place-items:center;align-self:start;width:42px;height:42px;border:1px solid #cbdcc6;border-radius:10px;background:#eaf2e6;color:#52754f;font:800 12px Manrope,sans-serif}
+.landing-stage-content,.architecture-stage-body{min-width:0}
+.landing-stage-content>span,.architecture-stage-body>label{color:#9a8969;font-size:8px;font-weight:800;letter-spacing:1.2px}
+.landing-stage-content>b,.architecture-stage-body h3{display:block;margin:6px 0;color:#2e4935;font:750 15px Manrope,sans-serif}
+.landing-stage-content>p,.architecture-stage-body>p{color:#718174;font-size:10px;line-height:1.8}
+.landing-stage-side,.architecture-stage-type{align-self:center;padding:8px 5px;border-left:1px solid #e2e9df;color:#98a58f;font-size:8px;font-weight:800;letter-spacing:1px;line-height:1.7;text-align:center}
+.landing-stage-tags,.architecture-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.landing-stage-tags em,.architecture-tags span{padding:5px 8px;border:1px solid #dce7d9;border-radius:4px;background:#f7faf5;color:#5f795e;font-size:8px;font-style:normal;font-weight:650}
+.landing-flow-link,.architecture-connector{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;min-height:49px;color:#84977f;font-size:8px;font-weight:700;letter-spacing:.25px;text-align:center}
+.landing-flow-link i{height:1px;background:linear-gradient(90deg,transparent,#b7c9b0);position:relative}
+.landing-flow-link i:last-child{background:linear-gradient(90deg,#b7c9b0,transparent)}
+.landing-flow-link i:after{content:"↓";position:absolute;left:50%;top:-10px;color:#78916f;font-size:16px}
+.architecture-connector{display:block;position:relative;padding:13px 0 11px}
+.architecture-connector:before{content:"";display:block;width:1px;height:13px;margin:0 auto 6px;background:#b7c9b0}
+.architecture-connector:after{content:"";display:block;width:7px;height:7px;margin:5px auto 0;border-right:1px solid #829b78;border-bottom:1px solid #829b78;transform:rotate(45deg)}
+.architecture-connector span{display:inline-block;padding:5px 10px;border:1px solid #e4ebe0;border-radius:20px;background:#f7faf5}
+.landing-arch-columns,.architecture-split{width:100%;gap:14px}
+.landing-arch-columns .landing-arch-stage,.architecture-split .architecture-stage{grid-template-columns:42px minmax(0,1fr);height:100%}
+.model-stage,.architecture-model{background:linear-gradient(120deg,#f0f6ee,#fff)}
+.ui-stage,.architecture-ui{background:linear-gradient(120deg,#f1f5f6,#fff)}
+.landing-arch-output,.architecture-output{border-color:#aec6a8;background:linear-gradient(110deg,#e8f1e4,#fbfcf7)}
+/* Subtle forest silhouettes behind every workspace tab, not behind map content */
+.main{position:relative;isolation:isolate;background:#f5f7f2}
+.main:before{content:"";position:absolute;z-index:0;pointer-events:none;inset:59px 0 0;opacity:.16;background:
+radial-gradient(ellipse 46px 68px at 3% 91%,#9fb895 0 98%,transparent 100%),
+radial-gradient(ellipse 48px 72px at 7% 88%,#b3c6a7 0 98%,transparent 100%),
+radial-gradient(ellipse 54px 76px at 97% 90%,#a6bb9b 0 98%,transparent 100%),
+radial-gradient(ellipse 42px 64px at 93% 93%,#c0cfb5 0 98%,transparent 100%),
+linear-gradient(90deg,transparent 2.8%,#9aaf8e 2.9% 3.15%,transparent 3.25% 6.8%,#a7bb9a 6.9% 7.15%,transparent 7.25% 92.8%,#9caf91 92.9% 93.15%,transparent 93.25% 96.8%,#9caf91 96.9% 97.15%,transparent 97.25%),
+radial-gradient(ellipse 110px 70px at 0% 100%,#dce7d5 0 99%,transparent 100%),
+radial-gradient(ellipse 120px 78px at 100% 100%,#dce7d5 0 99%,transparent 100%)}
+.topbar,.content{position:relative;z-index:1}
+@media(max-width:760px){.landing-arch-stage,.architecture-stage{grid-template-columns:38px minmax(0,1fr);padding:15px;gap:10px}.landing-stage-side,.architecture-stage-type{display:none}.landing-flow-link{font-size:7px}.landing-arch-columns,.architecture-split{grid-template-columns:1fr}.landing-arch-columns .landing-arch-stage,.architecture-split .architecture-stage{grid-template-columns:38px minmax(0,1fr)}}
