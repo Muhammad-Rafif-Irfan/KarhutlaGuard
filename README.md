@@ -29,91 +29,71 @@ The application separates five kinds of information so they are not confused:
 
 ## Application structure
 
-The application is split into the user-facing web client, API, data preparation pipeline, and offline model workflow.
+The diagram below is the existing architecture illustration maintained in the repository. It covers the frontend, API, runtime artifacts, data engineering, CRC Sparse research pipeline, deployment, and repository modules.
 
-```mermaid
-flowchart TB
-    subgraph UI["Frontend · React + TypeScript + Vite"]
-      LAND["Landing"]
-      MAP["Forest Fire Map"]
-      FC["Forecasting"]
-      INS["Forecast Insights / What-if"]
-      ABOUT["About"]
-    end
+<p align="center">
+  <img src="public/architecture/karhutlaguard-architecture.svg" alt="KarhutlaGuard application architecture and technology stack" width="100%">
+</p>
 
-    subgraph API["Backend · FastAPI"]
-      OBS["FIRMS observations"]
-      GRID["5 km spatial grid & cell details"]
-      READY["Forecast readiness"]
-      PRED["Published forecast grid"]
-      UPLOAD["Manual CSV / scenario endpoints"]
-    end
-
-    subgraph DATA["Data preparation"]
-      RAW["FIRMS · ERA5-Land · geographic inputs"]
-      PRE["Spatial preprocessing & grid aggregation"]
-      PANEL["Grid-daily feature panel"]
-      RAW --> PRE --> PANEL
-    end
-
-    subgraph MODEL["Offline research workflow"]
-      ADAPTER["CRC spatial dataset adapter"]
-      RES["Sparse recurrent reservoir"]
-      READOUT["Ridge readouts · T+1 / T+3 / T+7"]
-      SNAP["Versioned forecast snapshot"]
-      PANEL --> ADAPTER --> RES --> READOUT --> SNAP
-    end
-
-    LAND --> API
-    MAP --> OBS
-    MAP --> GRID
-    FC --> READY
-    FC --> PRED
-    INS --> UPLOAD
-    SNAP --> PRED
-    PANEL --> GRID
-```
-
-**Runtime boundary:** model fitting, holdout evaluation, and forecast generation happen offline in the research workflow. The API serves the published spatial and forecast artifacts; an API request does not train the model or trigger fresh inference.
+**Runtime boundary:** model fitting, holdout evaluation, and forecast generation happen offline in the research workflow. The API serves published spatial and forecast artifacts; an API request does not train the model or trigger fresh inference.
 
 For a deeper component breakdown, see [Architecture](docs/ARCHITECTURE.md).
 
 ## CRC Sparse: how forecasting works
 
-KarhutlaGuard uses a **sparse Classical Reservoir Computing (CRC)** model. Reservoir computing maps a time sequence into a higher-dimensional dynamic state using a recurrent network whose internal weights are fixed after initialization. A lightweight readout is trained to predict the target.
+KarhutlaGuard uses **Classical Reservoir Computing (CRC) with a sparse recurrent reservoir**. A reservoir transforms time-ordered input features into a dynamic state representation. The recurrent reservoir weights are initialized once and remain fixed; a lightweight regression readout is fitted to predict future hotspot-count targets.
 
-### Model flow
+### CRC Sparse workflow
 
-```mermaid
-flowchart LR
-    A["Daily inputs per grid cell<br/>FIRMS count + environmental features"] --> B["Preprocessing<br/>log1p selected variables<br/>train-only min-max scaling"]
-    B --> C["Sparse recurrent reservoir<br/>fixed input & recurrent weights"]
-    C --> D["State update<br/>tanh + leak rate"]
-    D --> E["Concatenate input and reservoir state"]
-    E --> F["Ridge readout"]
-    F --> G1["T+1"]
-    F --> G3["T+3"]
-    F --> G7["T+7"]
-```
+The model pipeline is summarized below using standard Markdown so it remains readable in GitHub's README renderer.
 
-### Main stages
+| Stage | What happens |
+|---|---|
+| **1. Daily input** | Each eligible 5 km grid cell contributes a chronological daily sequence of FIRMS thermal-anomaly counts and available environmental features. |
+| **2. Preprocessing** | Hotspot counts and precipitation/rainfall/runoff variables use `log1p`. Scaling bounds are fitted on chronological training dates only and then reused for later dates. |
+| **3. Sparse reservoir construction** | A seeded input matrix, bias, and sparse recurrent matrix are initialized. Recurrent connections are retained according to the configured density and the matrix is scaled to its target spectral radius. |
+| **4. Reservoir state update** | At each time step, the previous input and reservoir state are combined with fixed weights and bias, passed through `tanh`, then blended with the previous state using the leak rate. |
+| **5. Feature readout** | The previous input features and current reservoir state are concatenated. A separate Ridge regression readout is fitted for each forecast horizon. |
+| **6. Multi-horizon output** | The model produces direct T+1, T+3, and T+7 predictions. These are independent horizon readouts, not recursive predictions fed back into the model. |
+| **7. Chronological evaluation** | Holdout target dates must be strictly later than the global training cutoff. CRC error is compared with a persistence baseline using the origin-day hotspot count. |
 
-1. **Prepare daily sequences.** Each spatial grid cell has a time-ordered series with a hotspot-count target and available numeric environmental features. Only eligible consecutive segments are retained; missing observations are not silently filled with zero.
-2. **Transform and scale inputs.** Hotspot counts and rainfall/precipitation/runoff variables receive `log1p`. Min-max bounds are fitted on chronological training rows only, then applied to later rows.
-3. **Build the sparse reservoir.** A seeded random recurrent matrix is sparsified using a configured connection density and scaled to a target spectral radius. Input weights and recurrent weights remain fixed during readout fitting.
-4. **Update reservoir state.** At each time step, the previous input, previous reservoir state, and bias pass through a `tanh` activation. A leak-rate update controls how much of the candidate state replaces the previous state.
-5. **Train direct readouts.** The input features and reservoir state are concatenated. Separate Ridge readouts are fitted for T+1, T+3, and T+7 targets. These are direct horizon predictions, not recursive rollouts.
-6. **Evaluate chronologically.** Holdout target dates must occur after the global training cutoff. CRC metrics are compared with a persistence baseline that carries forward the origin-day hotspot count.
+### Why the reservoir is sparse
 
-### What “Sparse” means
+Unlike a fully connected recurrent network, CRC Sparse retains only a configured fraction of recurrent connections. The selected benchmark configuration uses a density of 0.03; the exact tuned parameters are horizon-specific and are stored in `ML/CRC/best_benchmark_configs.py`.
 
-The recurrent reservoir does not use a fully connected internal matrix. Only a configured fraction of recurrent connections is retained (the tuned benchmark configuration currently uses density 0.03). This reduces the number of active recurrent weights while preserving a nonlinear state representation. Reservoir weights are fixed; the Ridge readout is the trainable part of this pipeline.
+The reservoir's input and recurrent weights are fixed after initialization. Model fitting focuses on the Ridge readout, which maps the reservoir features to the future hotspot-count target. This design reduces the number of active recurrent connections while retaining a nonlinear temporal representation.
+
+### Research benchmark visuals
+
+The repository already includes the benchmark plots generated by the research workflow:
+
+<p align="center">
+  <strong>RMSE comparison — T+1</strong><br>
+  <img src="public/benchmarks/rmse_t1.svg" alt="RMSE benchmark chart for T+1" width="88%">
+</p>
+
+<p align="center">
+  <strong>RMSE comparison — T+3</strong><br>
+  <img src="public/benchmarks/rmse_t3.svg" alt="RMSE benchmark chart for T+3" width="88%">
+</p>
+
+<p align="center">
+  <strong>RMSE comparison — T+7</strong><br>
+  <img src="public/benchmarks/rmse_t7.svg" alt="RMSE benchmark chart for T+7" width="88%">
+</p>
+
+<p align="center">
+  <strong>Model parameter-count comparison</strong><br>
+  <img src="public/benchmarks/total_parameters_by_units.svg" alt="Total model parameters by unit count" width="88%">
+</p>
+
+These plots are research artifacts, not a claim that CRC Sparse dominates every horizon or dataset. Model performance depends on the dataset, horizon, and configuration. The detailed experiment protocol and current configuration are documented in [ML/CRC/README.md](ML/CRC/README.md).
 
 ### Current research status and limitations
 
 - The published 2026 output is a **precomputed `research_preview` snapshot**, not live inference.
 - Forecast horizons are T+1, T+3, and T+7.
-- The snapshot is marked `operational=false` and `supported=false`; passing tests or obtaining retrospective metrics does not establish operational forecast skill.
+- The snapshot is marked `operational=false`; passing tests or obtaining retrospective metrics does not establish operational forecast skill.
 - The current 2026 experiment uses a bounded, nationally distributed candidate sample and only cells with sufficient contiguous, complete source data.
 - The 2026 standalone experiment is not merged with the 2024–2025 baseline and does not establish multi-year generalization.
 - FIRMS targets are thermal-anomaly counts, not verified fire labels.
