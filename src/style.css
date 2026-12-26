@@ -610,3 +610,28 @@ background-color:transparent}
 @media(max-width:720px){
   .whatif-output-map .whatif-map-canvas{height:52vh;min-height:340px}
 }
+
+
+/* Map legends mirror the actual MapLibre point-layer colours. */
+.firms-legend-pair{display:inline-flex;align-items:center;gap:3px;margin-left:5px}
+.firms-legend-pair i{display:inline-block;width:7px;height:7px;border-radius:50%}
+.map-legend .forecast-legend{
+  display:inline-block;
+  width:30px;
+  height:9px;
+  margin:0 2px 0 8px;
+  border:1px solid #d3d9ce;
+  border-radius:5px;
+  background:linear-gradient(90deg,#e9eee5 0%,#d9c96b 25%,#fddc6c 45%,#f28e2b 70%,#b2182b 100%);
+  flex:0 0 auto;
+}
+.map-legend .manual-crc-legend{
+  display:inline-block;width:9px;height:9px;margin:0 2px 0 8px;
+  border-radius:50%;background:#173f8a;border:1px solid #fff;
+  box-shadow:0 0 0 1px #173f8a;flex:0 0 auto;
+}
+.map-legend .manual-scenario-legend{
+  display:inline-block;width:9px;height:9px;margin:0 2px 0 8px;
+  border-radius:50%;background:#8b5bb5;flex:0 0 auto;
+}
+.forecast-map-legend{flex-wrap:wrap}
