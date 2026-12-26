@@ -257,3 +257,9 @@ body::after{right:-22px;transform:scaleX(-1);background-image:url("data:image/sv
 .forecast-areas-panel{align-self:stretch}
 @media(max-width:900px){.landing-purpose{grid-template-columns:1fr;gap:20px}.forecast-map-canvas{height:340px}}
 @media(max-width:560px){.landing-purpose{padding:32px 0}.benchmark-story{padding:15px}.forecast-hero-strip{padding:18px}.forecast-tree-mark{right:8px;font-size:110px}.forecast-map-canvas{height:300px;min-height:280px}}
+
+
+/* Benchmark charts: give the SVG title/legend area room and keep charts readable */
+.benchmark-chart img{max-height:360px;width:100%;height:auto;object-fit:contain;object-position:center top}
+.benchmark-chart-wide img{max-height:440px}
+.benchmark-chart figcaption{margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #edf0e8}
