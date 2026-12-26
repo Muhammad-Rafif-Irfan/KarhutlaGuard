@@ -44,6 +44,9 @@ jobs:
           github-token: ${{ github.token }}
           path: runtime-input/forecast
 
+      - name: Install panel compaction dependencies
+        run: python -m pip install "pandas>=2.2" "pyarrow>=18"
+
       - name: Verify required runtime files
         run: |
           test -s runtime-input/spatial/indonesia_grid_5km.gpkg
@@ -65,6 +68,22 @@ jobs:
               "operational": snapshot.get("operational", False),
           })
           PY
+
+      - name: Build compact daily panel for forecast-covered grids
+        run: |
+          python backend/scripts/build_2026_runtime_panel.py \
+            --source runtime-input/spatial \
+            --forecast runtime-input/forecast/latest.json \
+            --out runtime-input/panel
+
+      - name: Publish compact daily panel
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-daily-panel-2026-runtime
+          path: runtime-input/panel/model_dataset/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
 
       - name: Publish lightweight runtime grid
         uses: actions/upload-artifact@v4
