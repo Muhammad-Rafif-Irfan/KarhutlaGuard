@@ -102,7 +102,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           source: 'forecast-results',
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 8],
-            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#dce8dc', 1, '#e9c46a', 5, '#e58b4a', 20, '#b84432'],
+            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#2166ac', 0.1, '#67a9cf', 0.25, '#fddc6c', 0.5, '#f28e2b', 1, '#b2182b'],
             'circle-opacity': 0.9,
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 1,
@@ -116,7 +116,7 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
         const count = Number(properties.hotspot_count_prediction)
         new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
           .setLngLat(event.lngLat)
-          .setText(`${String(properties.grid_id || 'Grid cell')} · ${Number.isFinite(count) ? count.toFixed(3) : '—'} estimated detections · ${String(properties.target_date || '')}`)
+          .setText(`${Number.isFinite(count) ? count.toFixed(2) : '—'} estimated detections · ${event.lngLat.lat.toFixed(4)}, ${event.lngLat.lng.toFixed(4)} · Grid ${String(properties.grid_id || '—')} · ${String(properties.target_date || '')}`)
           .addTo(map)
       })
       map.on('click', 'manual-crc-results-circles', event => {
@@ -181,6 +181,12 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
       const payload = await response.json() as ForecastGrid
       if (!payload.features?.length) throw new Error('Tidak ada grid eligible pada horizon ini. Grid yang tidak tercakup tetap dianggap unknown, bukan nol.')
       setGrid(payload)
+      if (payload.features.length && mapRef.current) {
+        const sortedValues = payload.features.map(feature => feature.properties.hotspot_count_prediction ?? 0).sort((a, b) => a - b)
+        const quantile = (fraction: number) => sortedValues[Math.min(sortedValues.length - 1, Math.floor((sortedValues.length - 1) * fraction))]
+        const stops = [0, quantile(0.25), quantile(0.5), quantile(0.75), quantile(0.95)].reduce<number[]>((values, value, index) => { values.push(index === 0 ? value : Math.max(value, values[index - 1] + 1e-8)); return values }, [])
+        mapRef.current.setPaintProperty('forecast-results-circles', 'circle-color', ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], stops[0], '#2166ac', stops[1], '#67a9cf', stops[2], '#fddc6c', stops[3], '#f28e2b', stops[4], '#b2182b'])
+      }
       if (payload.features.length) {
         const bounds = new maplibregl.LngLatBounds()
         payload.features.forEach(feature => bounds.extend(feature.geometry.coordinates))
@@ -278,8 +284,8 @@ export function ForecastingWorkspace({ temporaryHotspots, readiness, loading, er
           const value = feature.properties.hotspot_count_prediction ?? 0
           return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 })}>
             <span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span>
-            <span className="forecast-area-main"><b>{feature.properties.grid_id || 'Grid cell'}</b><small>{latitude.toFixed(4)}, {longitude.toFixed(4)} · target {feature.properties.target_date || '—'}</small></span>
-            <strong>{value.toFixed(3)}</strong>
+            <span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>Grid {feature.properties.grid_id || '—'} · target {feature.properties.target_date || '—'}</small></span>
+            <strong>{value.toFixed(2)}</strong>
           </button>
         })}</div>}
         {grid && <div className="catalog-footnote">Nilai CRC Sparse adalah estimasi jumlah deteksi anomali termal VIIRS, bukan jumlah kebakaran terkonfirmasi atau probabilitas risiko. Marker manual ditampilkan terpisah sebagai skenario persistensi.</div>}
