@@ -527,14 +527,27 @@ radial-gradient(ellipse 120px 78px at 100% 100%,#dce7d5 0 99%,transparent 100%)}
 .landing-benchmark .benchmark-chart{display:flex;flex-direction:column;min-height:0}
 .landing-benchmark .benchmark-chart img{width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
 @media(max-width:760px){.landing-benchmark .benchmark-chart-grid{grid-template-columns:1fr}}
-/* A richer, slightly denser forest-canopy silhouette on the Forecasting tab only. */
-.main:has(.forecast-map-panel):before{opacity:.23;background:
-radial-gradient(ellipse 58px 88px at 2.5% 92%,#78956f 0 98%,transparent 100%),
-radial-gradient(ellipse 43px 72px at 6.5% 89%,#a1b993 0 98%,transparent 100%),
-radial-gradient(ellipse 56px 84px at 10% 95%,#c1cfb5 0 98%,transparent 100%),
-radial-gradient(ellipse 52px 86px at 97.5% 92%,#78956f 0 98%,transparent 100%),
-radial-gradient(ellipse 42px 70px at 93.5% 89%,#a1b993 0 98%,transparent 100%),
-radial-gradient(ellipse 60px 86px at 90% 96%,#c1cfb5 0 98%,transparent 100%),
-linear-gradient(90deg,transparent 2.35%,#78956f 2.5% 2.72%,transparent 2.9% 6.35%,#91a987 6.5% 6.72%,transparent 6.9% 9.8%,#a8bd9c 10% 10.2%,transparent 10.4% 89.8%,#a8bd9c 90% 90.2%,transparent 90.4% 93.3%,#91a987 93.5% 93.72%,transparent 93.9% 97.3%,#78956f 97.5% 97.72%,transparent 97.9%),
-radial-gradient(ellipse 150px 88px at 0% 100%,#d5e1cd 0 99%,transparent 100%),
-radial-gradient(ellipse 150px 88px at 100% 100%,#d5e1cd 0 99%,transparent 100%)}
+/* Organic forest-edge illustration on the Forecasting tab: tree crowns and undergrowth, no lollipop shapes. */
+.main:has(.forecast-map-panel):before{
+  inset:auto 0 0;
+  height:230px;
+  opacity:.20;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 260' preserveAspectRatio='none'%3E%3Cg fill='%237d9b70'%3E%3Cpath d='M0 260V170l26-26 12 13 22-39 22 39 13-13 27 26v90zm100-0V139l24-27 15 15 25-48 25 48 15-15 24 27v121zm190 0V183l20-20 14 12 19-35 20 35 14-12 21 20v77zm760 0V177l25-27 14 13 22-42 23 42 15-13 25 27v83zm130 0V145l24-27 15 14 24-47 25 47 15-14 24 27v115zm135 0V177l22-22 14 13 20-37 21 37 14-13 22 22v83z'/%3E%3C/g%3E%3Cg fill='%23a8bd98'%3E%3Cellipse cx='170' cy='218' rx='125' ry='43'/%3E%3Cellipse cx='370' cy='235' rx='145' ry='30'/%3E%3Cellipse cx='1090' cy='224' rx='145' ry='38'/%3E%3Cellipse cx='1320' cy='222' rx='145' ry='45'/%3E%3C/g%3E%3Cg fill='%235f805d' opacity='.72'%3E%3Cpath d='M45 260l30-83 30 83zm118 0l37-103 38 103zm1090 0l35-94 36 94zm116 0l35-106 37 106z'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:bottom center;
+  background-size:100% 100%;
+}
+.main:has(.forecast-map-panel):after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+  inset:auto 0 0;
+  height:112px;
+  opacity:.16;
+  background:
+    radial-gradient(ellipse 115px 44px at 3% 100%,#76966c 0 98%,transparent 100%),
+    radial-gradient(ellipse 150px 50px at 14% 100%,#b1c4a3 0 98%,transparent 100%),
+    radial-gradient(ellipse 140px 42px at 87% 100%,#b1c4a3 0 98%,transparent 100%),
+    radial-gradient(ellipse 120px 48px at 98% 100%,#76966c 0 98%,transparent 100%);
+}
