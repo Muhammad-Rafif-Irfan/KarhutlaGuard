@@ -71,7 +71,7 @@ export function WhatIfMap({ points, scenarioGrid = null }: Props) {
         const p = feature.properties
         new maplibregl.Popup({ closeButton: true, maxWidth: '300px' })
           .setLngLat(event.lngLat)
-          .setText(String(p.grid_id) + ' · CRC baseline ' + String(p.baseline) + ' · CRC scenario ' + String(p.scenario))
+          .setText(String(p.grid_id) + ' · Current conditions ' + String(p.baseline) + ' · Changed conditions ' + String(p.scenario))
           .addTo(instance)
       })
       instance.on('mouseenter', 'whatif-crc-grid-circle', () => { instance.getCanvas().style.cursor = 'pointer' })
@@ -152,6 +152,6 @@ export function WhatIfMap({ points, scenarioGrid = null }: Props) {
 
   return <div className="whatif-map-shell">
     <div className="whatif-map-canvas"><div ref={node} className="maplibre-mount" /></div>
-    <div className="whatif-map-legend"><i /> Manual observation points <span>{points.length} mapped</span><i className="whatif-crc-legend" /> CRC scenario grid <span>{scenarioGrid ? scenarioGrid.grid_id : "not run"}</span></div>
+    <div className="whatif-map-legend"><i /> Manual observation points <span>{points.length} mapped</span><i className="whatif-crc-legend" /> CRC scenario grid <span>{scenarioGrid ? scenarioGrid.grid_id : "not selected"}</span></div>
   </div>
 }
