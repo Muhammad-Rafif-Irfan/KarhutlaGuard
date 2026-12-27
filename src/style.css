@@ -643,3 +643,31 @@ background-color:transparent}
 }
 .map-legend i.manual-crc-legend{background:#173f8a}
 .map-legend i.manual-scenario-legend{background:#8b5bb5}
+
+
+/* Forecast Insights: three narrative panels with restrained environmental iconography. */
+.insight-narrative-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.insight-story{position:relative;overflow:hidden}
+.insight-story-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.insight-story-symbol{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #dce9d9;border-radius:10px;background:linear-gradient(145deg,#eaf2e7,#f7faf5);color:#527a56}
+.insight-story-symbol svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.insight-story-symbol-fire{color:#bd7848;background:linear-gradient(145deg,#f8eee5,#fffaf5);border-color:#efdfd0}
+.insight-story-symbol-forest{color:#47744e;background:linear-gradient(145deg,#e5efe1,#f7faf4)}
+.insight-story-environment{grid-column:1/-1;padding:23px 25px;background:linear-gradient(125deg,#fff 0%,#f8fbf6 68%,#f1f6ed 100%)}
+.insight-story-environment h2{max-width:760px}
+.environment-factor-row{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 17px}
+.environment-factor-row>div{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;column-gap:9px;padding:10px 12px;border:1px solid #e4ece1;border-radius:7px;background:#ffffffd9}
+.environment-factor-icon{grid-row:span 2;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#f7eee4;color:#bd7848}
+.environment-factor-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.environment-factor-icon.environment-factor-water{background:#eaf2f5;color:#58839a}
+.environment-factor-icon.environment-factor-wind{background:#edf2e9;color:#638361}
+.environment-factor-row b{font-size:10px;color:#405646}
+.environment-factor-row small{margin-top:3px;color:#89968b;font-size:9px}
+.insight-story-environment p{position:relative;z-index:1;max-width:1060px}
+.insight-forest-decoration{position:absolute;right:14px;top:12px;display:flex;align-items:flex-end;gap:3px;height:58px;opacity:.12;pointer-events:none}
+.insight-forest-decoration span{display:block;width:19px;height:37px;background:#527a56;clip-path:polygon(50% 0,100% 48%,72% 48%,100% 78%,58% 78%,58% 100%,42% 100%,42% 78%,0 78%,28% 48%,0 48%)}
+.insight-forest-decoration span:nth-child(2),.insight-forest-decoration span:nth-child(4){height:49px;width:23px}
+.insight-forest-decoration span:nth-child(3){height:29px}
+.environment-note{position:relative;z-index:1;display:flex;align-items:flex-start;gap:8px;margin-top:14px;padding:10px 12px;border:1px solid #e6ece2;border-radius:6px;background:#f7f9f5;color:#7c897d;font-size:9px;line-height:1.6}
+.environment-note>span{display:grid;place-items:center;flex:0 0 15px;height:15px;border-radius:50%;background:#e4ece0;color:#58785a;font-size:10px;font-weight:700}
+@media(max-width:760px){.insight-narrative-grid{grid-template-columns:1fr}.insight-story-environment{grid-column:auto;padding:18px}.environment-factor-row{grid-template-columns:1fr}.insight-forest-decoration{opacity:.08}}
