@@ -1,5 +1,6 @@
 from pathlib import Path
 from datetime import date
+from functools import lru_cache
 import os
 import csv
 import json
@@ -177,11 +178,25 @@ FIRMS_FILES = {
 }
 
 
+@lru_cache(maxsize=1)
+def _load_firms_rows():
+    """Read the small acquired FIRMS CSV files once per backend process."""
+    records = {}
+    for sensor, path in FIRMS_FILES.items():
+        rows = []
+        if path.exists():
+            with path.open(newline="", encoding="utf-8") as handle:
+                rows = list(csv.DictReader(handle))
+        records[sensor] = rows
+    return records
+
+
 @app.get("/api/observations/firms")
 def firms_observations(
     start_date: str | None = None,
     end_date: str | None = None,
     satellite: Literal["ALL", "NOAA-20", "NOAA-21"] = "ALL",
+    response: Response = None,
 ):
     """Return the bounded, acquired FIRMS sample as GeoJSON; detections are not confirmed fires."""
     from datetime import date
@@ -196,40 +211,39 @@ def firms_observations(
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail="start_date must not be after end_date.")
 
-    selected = FIRMS_FILES.items() if satellite == "ALL" else [(satellite, FIRMS_FILES[satellite])]
+    selected = _load_firms_rows().items() if satellite == "ALL" else [(satellite, _load_firms_rows()[satellite])]
     features = []
     source_counts = {}
     available_dates = set()
-    for sensor, path in selected:
+    for sensor, rows in selected:
         count = 0
-        if path.exists():
-            with path.open(newline="", encoding="utf-8") as handle:
-                for row in csv.DictReader(handle):
-                    acquired_date = date.fromisoformat(row["acq_date"])
-                    available_dates.add(acquired_date.isoformat())
-                    if start and acquired_date < start:
-                        continue
-                    if end and acquired_date > end:
-                        continue
-                    longitude, latitude = float(row["longitude"]), float(row["latitude"])
-                    properties = {
-                        "acq_date": row["acq_date"],
-                        "acq_time": row["acq_time"],
-                        "satellite": sensor,
-                        "confidence": row.get("confidence"),
-                        "frp": float(row["frp"]) if row.get("frp") else None,
-                        "daynight": row.get("daynight"),
-                        "source_product": row.get("version"),
-                        "record_type": "satellite_hotspot_detection",
-                    }
-                    features.append({
-                        "type": "Feature",
-                        "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-                        "properties": properties,
-                    })
-                    count += 1
+        for row in rows:
+            acquired_date = date.fromisoformat(row["acq_date"])
+            available_dates.add(acquired_date.isoformat())
+            if start and acquired_date < start:
+                continue
+            if end and acquired_date > end:
+                continue
+            longitude, latitude = float(row["longitude"]), float(row["latitude"])
+            properties = {
+                "acq_date": row["acq_date"],
+                "acq_time": row["acq_time"],
+                "satellite": sensor,
+                "confidence": row.get("confidence"),
+                "frp": float(row["frp"]) if row.get("frp") else None,
+                "daynight": row.get("daynight"),
+                "source_product": row.get("version"),
+                "record_type": "satellite_hotspot_detection",
+            }
+            features.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [longitude, latitude]},
+                "properties": properties,
+            })
+            count += 1
         source_counts[sensor] = count
 
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return {
         "type": "FeatureCollection",
         "status": "acquired_limited_sample",
