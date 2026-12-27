@@ -27,6 +27,23 @@ type FirmsInsights = { status: string; total_detections: number; dates_with_reco
 type ForecastReadiness = { status: string; forecast_available: boolean; operational?: boolean; generation_mode: string; latest_snapshot: null | { id?: string; created_at?: string; model_version?: string; origin_date?: string; grid_count?: number; prediction_count?: number }; spatial_validation_complete: boolean; horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]; blockers: string[]; message: string; evaluation?: { horizon: string; n_grid_date_samples: number; n_grid_cells: number; mae: number; rmse: number; persistence_mae: number; persistence_rmse: number; mae_improvement_vs_persistence_pct: number | null }[]; limitations?: string[] }
 type ProvinceBoundary = { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: any } }
 type ProvinceBoundaries = { type: 'FeatureCollection'; features: ProvinceBoundary[] }
+
+const FIRMS_CACHE_PREFIX = 'karhutlaguard:firms:v1:'
+function readFirmsCache(key: string): FirmsPayload | null {
+  try {
+    const raw = localStorage.getItem(FIRMS_CACHE_PREFIX + key)
+    if (!raw) return null
+    const cached = JSON.parse(raw) as { savedAt: number; payload: FirmsPayload }
+    if (!cached.payload || !Array.isArray(cached.payload.features)) return null
+    // Keep stale data available for instant rendering; the network request below always revalidates it.
+    if (Date.now() - cached.savedAt > 7 * 24 * 60 * 60 * 1000) return null
+    return cached.payload
+  } catch { return null }
+}
+function writeFirmsCache(key: string, payload: FirmsPayload) {
+  try { localStorage.setItem(FIRMS_CACHE_PREFIX + key, JSON.stringify({ savedAt: Date.now(), payload })) }
+  catch { /* Storage may be unavailable or full; live fetching still works. */ }
+}
 function pointInRing(point: [number, number], ring: number[][]) {
   const [x, y] = point
   let inside = false
@@ -216,9 +233,12 @@ function App() {
   React.useEffect(() => {
     if (!started || tab !== 'Forest Fire Map') return
     let active = true
-    setFirmsLoading(true)
     setFirmsError('')
     setSelectedHotspot(null)
+    const cacheKey = `${firmsStartDate}|${firmsEndDate}|${firmsSatellite}`
+    const cached = readFirmsCache(cacheKey)
+    if (cached) setFirmsData(cached)
+    setFirmsLoading(true)
     const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
     const params = new URLSearchParams({ start_date: firmsStartDate, end_date: firmsEndDate, satellite: firmsSatellite })
     fetch(`${apiBase}/api/observations/firms?${params.toString()}`)
@@ -226,8 +246,14 @@ function App() {
         if (!response.ok) throw new Error(`API returned HTTP ${response.status}`)
         return response.json() as Promise<FirmsPayload>
       })
-      .then(payload => { if (active) setFirmsData(payload) })
-      .catch(error => { if (active) setFirmsError(error instanceof Error ? error.message : 'Unable to load FIRMS sample.') })
+      .then(payload => {
+        if (!active) return
+        setFirmsData(payload)
+        writeFirmsCache(cacheKey, payload)
+      })
+      .catch(error => {
+        if (active && !cached) setFirmsError(error instanceof Error ? error.message : 'Unable to load FIRMS sample.')
+      })
       .finally(() => { if (active) setFirmsLoading(false) })
     return () => { active = false }
   }, [started, tab, firmsStartDate, firmsEndDate, firmsSatellite, firmsRetry])
