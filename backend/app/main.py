@@ -193,10 +193,10 @@ def _load_firms_rows():
 
 @app.get("/api/observations/firms")
 def firms_observations(
+    response: Response,
     start_date: str | None = None,
     end_date: str | None = None,
     satellite: Literal["ALL", "NOAA-20", "NOAA-21"] = "ALL",
-    response: Response,
 ):
     """Return the bounded, acquired FIRMS sample as GeoJSON; detections are not confirmed fires."""
     from datetime import date
