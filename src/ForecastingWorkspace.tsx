@@ -1,0 +1,233 @@
+import { ManualCrcUpload, type ManualForecast } from './ManualCrcUpload'
+import React from 'react'
+import maplibregl from 'maplibre-gl'
+
+type ForecastHorizon = 'T+1' | 'T+3' | 'T+7'
+type ForecastFeature = {
+  type: 'Feature'
+  geometry: { type: 'Point'; coordinates: [number, number] }
+  properties: {
+    grid_id?: string
+    origin_date?: string
+    target_date?: string
+    horizon?: ForecastHorizon
+    hotspot_count_prediction?: number
+  }
+}
+type ForecastGrid = {
+  type: 'FeatureCollection'
+  status: string
+  operational: boolean
+  snapshot_id: string
+  model_version: string
+  horizon: ForecastHorizon
+  origin_date: string | null
+  feature_count: number
+  truncated: boolean
+  features: ForecastFeature[]
+}
+type ForecastReadiness = {
+  status: string
+  forecast_available: boolean
+  operational?: boolean
+  generation_mode: string
+  latest_snapshot: null | { id?: string; created_at?: string; model_version?: string; origin_date?: string; grid_count?: number; prediction_count?: number }
+  spatial_validation_complete: boolean
+  horizons: { horizon: string; status: string; supported: boolean; snapshot_available: boolean }[]
+  blockers: string[]
+  message: string
+  evaluation?: { horizon: string; n_grid_date_samples: number; n_grid_cells: number; mae: number; rmse: number; persistence_mae: number; persistence_rmse: number; mae_improvement_vs_persistence_pct: number | null }[]
+  limitations?: string[]
+}
+
+type ManualHotspot = { id: string; latitude: number; longitude: number; note: string; recordedAt: string; source: string; confidence: string; frp: number | null; brightness: number | null; airTemperature: number | null; humidity: number | null; windSpeed: number | null; windDirection: number | null; rainfall24h: number | null; landCover: string; status: string }
+
+type Props = {
+  temporaryHotspots: ManualHotspot[]
+  readiness: ForecastReadiness | null
+  loading: boolean
+  error: string
+  onRetry: () => void
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] as ForecastFeature[] }
+
+export function ForecastingWorkspace({ temporaryHotspots, readiness, error, onRetry }: Props) {
+  const [horizon, setHorizon] = React.useState<ForecastHorizon>('T+1')
+  const [grid, setGrid] = React.useState<ForecastGrid | null>(null)
+  const [gridLoading, setGridLoading] = React.useState(false)
+  const [gridError, setGridError] = React.useState('')
+  const mapNode = React.useRef<HTMLDivElement>(null)
+  const mapRef = React.useRef<maplibregl.Map | null>(null)
+  const [mapReady, setMapReady] = React.useState(false)
+  const [manualForecast, setManualForecast] = React.useState<ManualForecast | null>(null)
+
+  React.useEffect(() => {
+    if (!mapNode.current || mapRef.current) return
+    const fallbackStyle: maplibregl.StyleSpecification = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e8efe9' } }],
+    }
+    const map = new maplibregl.Map({
+      container: mapNode.current,
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [117, -2],
+      zoom: 3.1,
+    })
+    mapRef.current = map
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    let fallbackApplied = false
+    map.on('error', () => {
+      if (!fallbackApplied) {
+        fallbackApplied = true
+        map.setStyle(fallbackStyle)
+      }
+    })
+    map.on('load', () => {
+      if (!map.getSource('manual-scenario')) {
+        map.addSource('manual-scenario', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        map.addLayer({ id: 'manual-scenario-circles', type: 'circle', source: 'manual-scenario', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 6, 6, 10], 'circle-color': '#8b5bb5', 'circle-opacity': 0.88, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
+      if (!map.getSource('manual-crc-results')) {
+        map.addSource('manual-crc-results', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        map.addLayer({ id: 'manual-crc-results-circles', type: 'circle', source: 'manual-crc-results', paint: { 'circle-radius': 9, 'circle-color': '#173f8a', 'circle-opacity': 0.95, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
+      if (!map.getSource('selected-forecast-area')) {
+        map.addSource('selected-forecast-area', { type: 'geojson', data: EMPTY_COLLECTION })
+        map.addLayer({ id: 'selected-forecast-area-ring', type: 'circle', source: 'selected-forecast-area', paint: { 'circle-radius': 16, 'circle-color': '#173f8a', 'circle-opacity': 0.18, 'circle-stroke-color': '#173f8a', 'circle-stroke-width': 3 } })
+        map.addLayer({ id: 'selected-forecast-area-pin', type: 'circle', source: 'selected-forecast-area', paint: { 'circle-radius': 6, 'circle-color': '#173f8a', 'circle-opacity': 1, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
+      }
+      if (!map.getSource('forecast-results')) {
+        map.addSource('forecast-results', { type: 'geojson', data: EMPTY_COLLECTION })
+        map.addLayer({
+          id: 'forecast-results-circles',
+          type: 'circle',
+          source: 'forecast-results',
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 3, 5, 5, 8, 8],
+            'circle-color': ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], 0, '#e9eee5', 0.1, '#d9c96b', 0.25, '#fddc6c', 0.5, '#f28e2b', 1, '#b2182b'],
+            'circle-opacity': 0.9,
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 1,
+          },
+        })
+      }
+      map.on('click', 'forecast-results-circles', event => {
+        const feature = event.features?.[0]
+        if (!feature?.properties) return
+        const properties = feature.properties
+        const count = Number(properties.hotspot_count_prediction)
+        new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
+          .setLngLat(event.lngLat)
+          .setText(`${Number.isFinite(count) ? count.toFixed(2) : '—'} estimated detections · ${event.lngLat.lat.toFixed(4)}, ${event.lngLat.lng.toFixed(4)}  · ${String(properties.target_date || '')}`)
+          .addTo(map)
+      })
+      map.on('click', 'manual-crc-results-circles', event => {
+        const feature = event.features?.[0]
+        if (!feature?.properties) return
+        const p = feature.properties
+        const label = 'Your uploaded data · ' + String(p.horizon) + ' · ' + Number(p.hotspot_count_prediction).toFixed(3) + ' estimated detections · ' + String(p.target_date)
+        new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat(event.lngLat).setText(label).addTo(map)
+      })
+      map.on('mouseenter', 'manual-crc-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'manual-crc-results-circles', () => { map.getCanvas().style.cursor = '' })
+      map.on('mouseenter', 'forecast-results-circles', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'forecast-results-circles', () => { map.getCanvas().style.cursor = '' })
+      setMapReady(true)
+    })
+    return () => {
+      map.remove()
+      mapRef.current = null
+      setMapReady(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (!mapReady) return
+    const source = mapRef.current?.getSource('manual-scenario') as maplibregl.GeoJSONSource | undefined
+    const features = temporaryHotspots.map(point => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [point.longitude, point.latitude] as [number, number] }, properties: { id: point.id, note: point.note || 'Manual hotspot', scenario: 'persistence_assumption', horizon } }))
+    source?.setData({ type: 'FeatureCollection', features })
+  }, [temporaryHotspots, horizon, mapReady])
+
+  React.useEffect(() => {
+    if (!mapReady || !grid) return
+    const source = mapRef.current?.getSource('forecast-results') as maplibregl.GeoJSONSource | undefined
+    source?.setData(grid as unknown as Parameters<maplibregl.GeoJSONSource['setData']>[0])
+  }, [grid, mapReady])
+
+  React.useEffect(() => {
+    if (!mapReady) return
+    const source = mapRef.current?.getSource('manual-crc-results') as maplibregl.GeoJSONSource | undefined
+    const features = (manualForecast?.predictions || []).map(item => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [item.longitude, item.latitude] as [number, number] }, properties: { horizon: item.horizon, target_date: item.target_date, hotspot_count_prediction: item.hotspot_count_prediction, source: 'manual_crc_sparse' } }))
+    source?.setData({ type: 'FeatureCollection', features })
+  }, [manualForecast, mapReady])
+
+  const runForecast = async () => {
+    setGridLoading(true)
+    setGridError('')
+    setGrid(null)
+    const selectedSource = mapRef.current?.getSource('selected-forecast-area') as maplibregl.GeoJSONSource | undefined
+    selectedSource?.setData(EMPTY_COLLECTION)
+    try {
+      const params = new URLSearchParams({
+        bbox: '94,-11,142,6',
+        horizon,
+        limit: '5000',
+      })
+      const response = await fetch(`${API_BASE}/api/forecast/grid?${params.toString()}`)
+      if (!response.ok) {
+        const detail = response.status === 404
+          ? 'The forecast is not available right now.'
+          : response.status === 503
+            ? 'Forecast data is temporarily unavailable.'
+            : `Forecast API mengembalikan HTTP ${response.status}.`
+        throw new Error(detail)
+      }
+      const payload = await response.json() as ForecastGrid
+      if (!payload.features?.length) throw new Error('No forecast areas are available for this time range.')
+      setGrid(payload)
+      if (payload.features.length && mapRef.current) {
+        const sortedValues = payload.features.map(feature => feature.properties.hotspot_count_prediction ?? 0).sort((a, b) => a - b)
+        const quantile = (fraction: number) => sortedValues[Math.min(sortedValues.length - 1, Math.floor((sortedValues.length - 1) * fraction))]
+        const stops = [0, quantile(0.25), quantile(0.5), quantile(0.75), quantile(0.95)].reduce<number[]>((values, value, index) => { values.push(index === 0 ? value : Math.max(value, values[index - 1] + 1e-8)); return values }, [])
+        mapRef.current.setPaintProperty('forecast-results-circles', 'circle-color', ['interpolate', ['linear'], ['coalesce', ['get', 'hotspot_count_prediction'], 0], stops[0], '#557b54', stops[1], '#9bb56a', stops[2], '#fddc6c', stops[3], '#f28e2b', stops[4], '#b2182b'])
+      }
+      if (payload.features.length) {
+        const bounds = new maplibregl.LngLatBounds()
+        payload.features.forEach(feature => bounds.extend(feature.geometry.coordinates))
+        if (mapRef.current && !bounds.isEmpty()) mapRef.current.fitBounds(bounds, { padding: 42, maxZoom: 5.5, duration: 650 })
+      }
+    } catch (cause) {
+      setGridError(cause instanceof Error ? cause.message : 'Unable to load forecast results.')
+    } finally {
+      setGridLoading(false)
+    }
+  }
+
+  const topAreas = React.useMemo(() => [...(grid?.features || [])].sort(
+    (a, b) => (b.properties.hotspot_count_prediction ?? 0) - (a.properties.hotspot_count_prediction ?? 0),
+  ).slice(0, 12), [grid])
+
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">INDONESIA <span>•</span> FOREST OUTLOOK</div><h1>Forecasting</h1><p>Explore expected satellite hotspot activity across Indonesia.</p></div></div>
+    {error && <section className="panel catalog-error forecast-error"><span>{error}</span><button onClick={onRetry}>Retry</button></section>}
+    <section className="panel forecast-map-panel forecast-map-panel-wide">
+      <div className="panel-head"><div><h2>National hotspot outlook</h2><p>Estimated hotspot activity across the mapped areas of Indonesia.</p></div><span className="source-status">{grid ? grid.horizon : 'FORECAST MAP'}</span></div>
+      <div className="forecast-map-canvas forecast-map-canvas-large"><div ref={mapNode} className="maplibre-mount" /></div>
+      <div className="map-legend forecast-map-legend"><i className="forecast-legend" /> National forecast <i className="manual-crc-legend" /> Uploaded CSV forecast <i className="manual-scenario-legend" /> User-entered locations <span className="forecast-map-count">{grid?.feature_count ?? 0} mapped areas</span></div>
+    </section>
+    <section className="panel forecast-run-panel forecast-controls-below">
+      <div className="forecast-run-head"><div><h2>Forecast period</h2><p>T+1 estimates the next day, T+3 estimates three days ahead, and T+7 estimates seven days ahead.</p></div></div>
+      <div className="forecast-controls"><label>Forecast horizon<select value={horizon} onChange={event => { setHorizon(event.target.value as ForecastHorizon); setGrid(null); setGridError('') }}><option value="T+1">T+1 · Next day</option><option value="T+3">T+3 · 3 days ahead</option><option value="T+7">T+7 · 7 days ahead</option></select></label>
+      <button type="button" className="forecast-run-button" onClick={runForecast} disabled={!readiness?.forecast_available || gridLoading}>{gridLoading ? 'Updating…' : 'Update forecast map'}</button>
+      {grid && <span className="forecast-result-meta">{grid.feature_count.toLocaleString()} areas · forecast origin {grid.origin_date || '—'}</span>}</div>
+      {gridError && <div className="catalog-message catalog-error">{gridError}</div>}
+    </section>
+    <ManualCrcUpload onResult={setManualForecast} />
+    <section className="panel forecast-areas-panel forecast-areas-below"><div className="panel-head"><div><h2>Areas with the highest estimated activity</h2><p>Ranked by estimated satellite detections per mapped grid cell.</p></div><span className="source-status">ESTIMATED DETECTIONS / GRID</span></div>
+      {!grid && <div className="catalog-message">Update the forecast map to see the leading areas.</div>}
+      {grid && topAreas.length > 0 && <div className="forecast-area-list">{topAreas.map((feature, index) => { const [longitude, latitude] = feature.geometry.coordinates; const value = feature.properties.hotspot_count_prediction ?? 0; return <button type="button" className="forecast-area-row" key={feature.properties.grid_id || index} onClick={() => { const source = mapRef.current?.getSource('selected-forecast-area') as maplibregl.GeoJSONSource | undefined; source?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: feature.geometry, properties: { grid_id: feature.properties.grid_id } }] }); mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 7, duration: 550 }); }}><span className="forecast-area-rank">{String(index + 1).padStart(2, '0')}</span><span className="forecast-area-main"><b>{latitude.toFixed(3)}°, {longitude.toFixed(3)}°</b><small>{feature.properties.target_date || '—'}</small></span><strong title="Expected detections per grid cell">{value.toFixed(2)} <small>detections</small></strong></button> })}</div>}
+    </section>
+  </>}

@@ -1,0 +1,196 @@
+name: Spatial data 2026 extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_run_id:
+        description: "Successful baseline run with the 2024–2025 dataset"
+        required: true
+        default: "51791262115"
+        type: string
+      end_month:
+        description: "Last month to ingest (YYYY-MM)"
+        required: true
+        default: "2026-12"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: spatial-data-2026-extension
+  cancel-in-progress: false
+
+jobs:
+  extend:
+    name: "Append 2026 data to existing baseline"
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      END_MONTH: ${{ inputs.end_month }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r data/requirements-spatial.txt
+          python -m pip install -r ML/CRC/requirements.txt "cdsapi>=0.7.7"
+
+      - name: Download existing 2024–2025 baseline artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: karhutlaguard-spatial-dataset-13
+          run-id: ${{ inputs.base_run_id }}
+          github-token: ${{ github.token }}
+          path: data/processed
+
+      - name: Preserve baseline manifest
+        run: cp data/processed/model_dataset/manifest.json /tmp/baseline-manifest.json
+
+      - name: Download only 2026 source data
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          python -m data.processed.download_2026_sources \
+            --start-month 2026-01 --end-month "$END_MONTH" \
+            --firms-dir data/raw/firms_history \
+            --era5-dir data/raw/era5land_history
+
+      - name: Build 2026 FIRMS grid counts
+        run: |
+          LAST_DAY="$(python -c 'import calendar,sys; y,m=map(int,sys.argv[1].split("-")); print(f"{y:04d}-{m:02d}-{calendar.monthrange(y,m)[1]:02d}")' "$END_MONTH")"
+          python -m data.processed.build_firms_grid_dataset \
+            --start 2026-01-01 --end "$LAST_DAY" \
+            --firms-dir data/raw/firms_history \
+            --boundary data/geographic/indonesia_admin0.geojson \
+            --out data/processed/firms_grid_5km_2026.csv
+
+      - name: Build 2026 ERA5 mapping and daily features
+        run: |
+          python -m data.processed.build_era5land_grid_mapping \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --source data/raw/era5land_history/era5land_2026-01.nc \
+            --out data/processed/era5land_to_grid_5km_2026.csv
+          python -m data.processed.build_era5land_daily_features \
+            --mapping data/processed/era5land_to_grid_5km_2026.csv \
+            --input-dir data/raw/era5land_history \
+            --out-dir data/processed/era5land_grid_daily \
+            --start-month 2026-01 --end-month "$END_MONTH"
+
+      - name: Merge 2026 FIRMS with baseline and preserve coverage
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import pandas as pd
+          root = Path("data/processed")
+          base_path, ext_path = root/"firms_grid_5km.csv", root/"firms_grid_5km_2026.csv"
+          meta_path, ext_meta_path = root/"firms_grid_5km.meta.json", root/"firms_grid_5km_2026.meta.json"
+          base = pd.read_csv(base_path, dtype={"grid_id": str})
+          ext = pd.read_csv(ext_path, dtype={"grid_id": str})
+          merged = pd.concat([base, ext], ignore_index=True)
+          merged["date"] = pd.to_datetime(merged.date).dt.strftime("%Y-%m-%d")
+          merged = merged.groupby(["grid_id", "date"], as_index=False).hotspot_count.sum()
+          merged.sort_values(["date", "grid_id"]).to_csv(base_path, index=False)
+          meta, ext_meta = json.loads(meta_path.read_text()), json.loads(ext_meta_path.read_text())
+          covered = set()
+          for item in (meta, ext_meta):
+              for start, end in item.get("covered_date_ranges", []):
+                  covered.update(d.strftime("%Y-%m-%d") for d in pd.date_range(start, end, freq="D"))
+          ranges = []
+          for day in sorted(pd.to_datetime(list(covered))):
+              label = day.strftime("%Y-%m-%d")
+              if not ranges or day != pd.Timestamp(ranges[-1][1]) + pd.Timedelta(days=1):
+                  ranges.append([label, label])
+              else:
+                  ranges[-1][1] = label
+          start = pd.Timestamp("2024-01-01")
+          end = pd.Period("${{ inputs.end_month }}", freq="M").end_time.normalize()
+          meta.update({
+              "date_range_requested": [start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")],
+              "covered_date_ranges": ranges, "covered_day_count": len(covered),
+              "uncovered_day_count": len(pd.date_range(start, end, freq="D")) - len(covered),
+              "chunks_used": meta.get("chunks_used", 0) + ext_meta.get("chunks_used", 0),
+              "chunk_files": meta.get("chunk_files", []) + ext_meta.get("chunk_files", []),
+              "source_products": sorted(set(meta.get("source_products", [])) | set(ext_meta.get("source_products", []))),
+              "input_rows": meta.get("input_rows", 0) + ext_meta.get("input_rows", 0),
+              "valid_rows": meta.get("valid_rows", 0) + ext_meta.get("valid_rows", 0),
+              "inside_boundary_rows": meta.get("inside_boundary_rows", 0) + ext_meta.get("inside_boundary_rows", 0),
+              "assigned_detections": meta.get("assigned_detections", 0) + ext_meta.get("assigned_detections", 0),
+              "output_rows": len(merged), "2026_extension": ext_meta_path.name
+          })
+          meta_path.write_text(json.dumps(meta, indent=2) + "\n")
+          print(f"Combined FIRMS rows={len(merged)}, covered days={len(covered)}")
+          PY
+
+      - name: Append 2026 model panels using baseline static features
+        run: |
+          python -m data.processed.build_grid_daily_dataset \
+            --grid data/processed/indonesia_grid_5km.gpkg \
+            --firms data/processed/firms_grid_5km.csv \
+            --era5-dir data/processed/era5land_grid_daily \
+            --peat data/processed/peat_grid_5km.parquet \
+            --worldcover data/processed/worldcover_grid_5km.parquet \
+            --out-dir data/processed/model_dataset \
+            --start-month 2026-01 --end-month "$END_MONTH"
+
+      - name: Restore combined 2024–2026 manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/processed/model_dataset/manifest.json")
+          base = json.loads(Path("/tmp/baseline-manifest.json").read_text())
+          ext = json.loads(path.read_text())
+          months = {x["month"]: x for x in base.get("monthly_outputs", [])}
+          months.update({x["month"]: x for x in ext.get("monthly_outputs", [])})
+          old_range = base.get("date_range", ["2024-01-01", "2025-12-31"])
+          base.update({
+              "date_range": [old_range[0], ext["date_range"][1]],
+              "monthly_outputs": [months[k] for k in sorted(months)],
+              "firms_source": "2024–2025 baseline plus 2026 extension",
+              "firms_covered_dates": ext["firms_covered_dates"],
+              "era5land_daily_directory": ext["era5land_daily_directory"],
+              "extension": {"year": 2026, "months_added": [x["month"] for x in ext["monthly_outputs"]]}
+          })
+          path.write_text(json.dumps(base, indent=2) + "\n")
+          print(f"Manifest now contains {len(base['monthly_outputs'])} months: {base['date_range']}")
+          PY
+
+      - name: Validate combined data
+        run: python -m pytest data/processed/tests -q
+
+      - name: Regenerate national forecast snapshot
+        run: python -m ML.CRC.generate_spatial_forecast --spatial-data-dir data/processed --max-grids 1200
+
+      - name: Upload extended dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: karhutlaguard-spatial-dataset-2024-2026-${{ github.run_number }}
+          path: |
+            data/processed/indonesia_grid_5km.gpkg
+            data/processed/firms_grid_5km.csv
+            data/processed/firms_grid_5km.meta.json
+            data/processed/firms_grid_5km_2026.csv
+            data/processed/firms_grid_5km_2026.meta.json
+            data/processed/era5land_to_grid_5km.csv
+            data/processed/era5land_to_grid_5km.csv.meta.json
+            data/processed/era5land_to_grid_5km_2026.csv
+            data/processed/era5land_to_grid_5km_2026.csv.meta.json
+            data/processed/era5land_grid_daily/
+            data/processed/peat_grid_5km.parquet
+            data/processed/peat_grid_5km.parquet.meta.json
+            data/processed/worldcover_grid_5km.parquet
+            data/processed/worldcover_grid_5km.parquet.meta.json
+            data/processed/model_dataset/
+            data/processed/forecasts/latest.json
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 14

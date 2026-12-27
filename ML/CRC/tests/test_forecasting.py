@@ -90,6 +90,10 @@ def test_fit_predict_keeps_all_horizons_pending():
     predictions = predict_models(frame, models)
     assert set(models) == {1, 3, 7}
     assert all(m["status"] == "pending" and not m["supported"] for m in models.values())
+    from sklearn.linear_model import Ridge
+    from ML.CRC.best_benchmark_configs import BEST_CONFIGS
+    assert all(isinstance(m["readout"], Ridge) for m in models.values())
+    assert all(m["config"] == BEST_CONFIGS["CRC Sparse"][h] for h, m in models.items())
     assert set(predictions.horizon) == {"T+1", "T+3", "T+7"}
     assert len(predictions) == 2 * 3
     assert predictions.groupby(["grid_id", "horizon"]).size().eq(1).all()
@@ -98,3 +102,98 @@ def test_fit_predict_keeps_all_horizons_pending():
                for row in predictions.itertuples())
     assert not predictions.supported.any()
     assert np.isfinite(predictions.hotspot_count_prediction).all()
+
+
+def test_chronological_holdout_evaluation_reports_crc_and_persistence():
+    from ML.CRC.inference import evaluate_holdout, fit_models
+    n = 50
+    dates = pd.date_range("2024-01-01", periods=n)
+    frames = []
+    for grid, offset in (("g", 0), ("h", 2)):
+        counts = (np.arange(n) * (1 + offset) % 9).astype(float)
+        frames.append(pd.DataFrame({
+            "grid_id": [grid] * n,
+            "date": dates,
+            "hotspot_count": counts,
+            "rainfall_mm": np.linspace(1, 20, n) + offset,
+            "temperature_c": np.linspace(25, 31, n) + offset,
+        }))
+    frame = pd.concat(frames, ignore_index=True)
+    models = fit_models(frame, train_fraction=.6, units=8, seed=11)
+    predictions, metrics = evaluate_holdout(frame, models)
+
+    cutoff = pd.Timestamp(models[1]["train_end_date"])
+    assert set(metrics.horizon) == {"T+1", "T+3", "T+7"}
+    assert set(predictions.horizon) == {"T+1", "T+3", "T+7"}
+    assert (predictions.target_date > cutoff).all()
+    assert (predictions.target_date - predictions.origin_date).dt.days.eq(
+        predictions.horizon.str.replace("T+", "", regex=False).astype(int)
+    ).all()
+    assert np.isfinite(predictions[[
+        "actual_hotspot_count", "crc_prediction", "persistence_prediction"
+    ]].to_numpy()).all()
+    assert (predictions.crc_prediction >= 0).all()
+    assert metrics.n_grid_date_samples.gt(0).all()
+    assert metrics.supported.eq(False).all()
+    assert metrics.status.eq("holdout_evaluated_not_yet_operational").all()
+
+
+def test_holdout_evaluation_rejects_absence_of_future_targets():
+    from ML.CRC.inference import evaluate_holdout, fit_models
+    n = 35
+    frame = pd.DataFrame({
+        "grid_id": ["g"] * n,
+        "date": pd.date_range("2024-01-01", periods=n),
+        "hotspot_count": np.arange(n) % 6,
+        "rain": np.arange(n, dtype=float),
+    })
+    models = fit_models(frame, train_fraction=.8, units=4, seed=3)
+    # A model trained on the full available date range has no future holdout.
+    full_models = fit_models(frame, train_fraction=.95, units=4, seed=3)
+    for model in full_models.values():
+        model["train_end_date"] = frame.date.max()
+    with pytest.raises(ValueError, match="No chronological holdout"):
+        evaluate_holdout(frame, full_models)
+
+
+def test_crc_leak_rate_one_preserves_default_reservoir_behavior():
+    values = np.linspace(-1, 1, 40).reshape(20, 2)
+    default, _ = crc_stateful_features(values, units=12, seed=17)
+    explicit, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=1.0)
+    assert np.allclose(default, explicit)
+
+
+def test_crc_leaky_reservoir_changes_dynamics_without_nonfinite_values():
+    values = np.sin(np.arange(40, dtype=float) / 5).reshape(20, 2)
+    fast, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=1.0)
+    slow, _ = crc_stateful_features(values, units=12, seed=17, leak_rate=0.2)
+    assert np.isfinite(slow).all()
+    assert not np.allclose(fast, slow)
+
+
+def test_crc_rejects_invalid_leak_rate():
+    values = np.ones((10, 2), dtype=float)
+    with pytest.raises(ValueError, match="leak_rate"):
+        crc_stateful_features(values, units=8, leak_rate=0.0)
+
+
+def test_shared_reservoir_matches_independent_initialization_for_each_grid():
+    from ML.CRC.crc_sparse import build_crc_reservoir
+    first = np.sin(np.arange(24, dtype=float)).reshape(12, 2) / 10
+    second = first[::-1].copy()
+    reservoir = build_crc_reservoir(2, units=10, seed=13, density=0.2, spectral_radius=0.7)
+    shared_first, _ = crc_stateful_features(first, units=10, seed=13, density=0.2,
+                                             spectral_radius=0.7, reservoir=reservoir)
+    independent_first, _ = crc_stateful_features(first, units=10, seed=13, density=0.2,
+                                                  spectral_radius=0.7)
+    shared_second, _ = crc_stateful_features(second, units=10, seed=13, density=0.2,
+                                              spectral_radius=0.7, reservoir=reservoir)
+    independent_second, _ = crc_stateful_features(second, units=10, seed=13, density=0.2,
+                                                   spectral_radius=0.7)
+    assert np.allclose(shared_first, independent_first)
+    assert np.allclose(shared_second, independent_second)
+
+
+def test_spatial_forecast_generator_module_imports():
+    from ML.CRC import generate_spatial_forecast
+    assert callable(generate_spatial_forecast.main)
