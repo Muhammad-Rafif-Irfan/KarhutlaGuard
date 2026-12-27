@@ -5,7 +5,7 @@ import os
 import csv
 import json
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -196,7 +196,7 @@ def firms_observations(
     start_date: str | None = None,
     end_date: str | None = None,
     satellite: Literal["ALL", "NOAA-20", "NOAA-21"] = "ALL",
-    response: Response = None,
+    response: Response,
 ):
     """Return the bounded, acquired FIRMS sample as GeoJSON; detections are not confirmed fires."""
     from datetime import date
